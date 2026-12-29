@@ -7,15 +7,16 @@ import lombok.Getter;
 /**
  * @Author: Yemiao
  * @CreateTime: 2026-11-02
- * @Description: 内置角色编码，超级管理员仍仅按用户 ID 识别
+ * @Description: 用户固定角色
  */
 @Getter
 public enum RoleType {
 
     USER("USER", "普通用户"),
-    PROBLEM_SETTER("PROBLEM_SETTER", "出题人"),
-    CONTEST_MANAGER("CONTEST_MANAGER", "比赛管理员"),
-    ADMIN("ADMIN", "普通管理员");
+    PROBLEM_ADMIN("PROBLEM_ADMIN", "题目管理员"),
+    CONTEST_ADMIN("CONTEST_ADMIN", "比赛管理员"),
+    ADMIN("ADMIN", "平台管理员"),
+    ROOT("ROOT", "超级管理员");
 
     @EnumValue
     @JsonValue

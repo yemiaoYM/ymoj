@@ -14,7 +14,6 @@ import com.ymcloud.common.utils.MailUtils;
 import com.ymcloud.common.utils.RedisCache;
 import com.ymcloud.core.security.context.AuthenticationContextHolder;
 import com.ymcloud.core.security.domain.LoginUser;
-import com.ymcloud.core.security.service.AuthorizationService;
 import com.ymcloud.core.security.service.TokenService;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.core.web.dao.JudgeEntityService;
@@ -25,6 +24,7 @@ import com.ymcloud.pojo.dto.*;
 import com.ymcloud.pojo.entity.Judge;
 import com.ymcloud.pojo.entity.User;
 import com.ymcloud.pojo.entity.UserAcproblem;
+import com.ymcloud.pojo.enums.RoleType;
 import com.ymcloud.pojo.enums.UserStatus;
 import com.ymcloud.pojo.vo.oj.UserCalendarHeatmapVO;
 import com.ymcloud.pojo.vo.oj.UserInfoVO;
@@ -81,9 +81,6 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private SystemSettingService systemSettingService;
-
-    @Autowired
-    private AuthorizationService authorizationService;
 
     /**
      * 用户登录
@@ -169,11 +166,11 @@ public class UserServiceImpl implements UserService {
         //必须设置默认个性签名
         user.setSignature("<p>这个家伙很懒，什么也没写…<p>");
         //5.插入新用户
+        user.setRole(RoleType.USER);
         boolean save = userEntityService.save(user);
         if (!save) {
             throw new UserException("系统注册失败，请稍后再试");
         }
-        authorizationService.assignDefaultRole(user.getId());
     }
 
     /**

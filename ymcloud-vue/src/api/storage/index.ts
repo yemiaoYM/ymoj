@@ -59,7 +59,7 @@ export function getAdminFiles(params: FilePageQuery) {
  */
 export function downloadAdminFile(id: string | number) {
   return request<Blob>({
-    url: `/admin/file/${id}/download`,
+    url: `/files/download/${id}`,
     method: 'GET',
     responseType: 'blob',
     timeout: 120000,

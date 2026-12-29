@@ -36,7 +36,7 @@ public class AdminFileController {
      * @param query 分页及文件筛选条件
      * @return 当前用户可见的文件分页
      */
-    @PreAuthorize("@ss.hasAnyPermi('file:file:list', 'problem:testcase:query')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @GetMapping("/list")
     public Result<PageVO<AdminFileVO>> list(@Validated AdminFilePageQuery query) {
         return Result.ok(service.queryList(query));
@@ -47,7 +47,7 @@ public class AdminFileController {
      * @param file 管理员选择的文件
      * @return 已登记的文件信息
      */
-    @PreAuthorize("@ss.hasPermi('file:file:upload')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @PostMapping("/upload")
     public Result<AdminFileVO> upload(@RequestParam("file") MultipartFile file) {
         return Result.ok(service.upload(file));
@@ -58,7 +58,7 @@ public class AdminFileController {
      * @param fileIds 一个或多个文件主键，多个主键以逗号分隔
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('file:file:remove')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @DeleteMapping("/{fileIds}")
     public Result<Void> delete(@PathVariable("fileIds") List<Long> fileIds) {
         service.delete(fileIds);

@@ -41,7 +41,7 @@ public class AdminAnnouncementController {
      * @param announcementId 已有业务主键，新建时为空
      * @return 十进制文件主键
      */
-    @PreAuthorize("@ss.hasAnyPermi('announcement:announcement:add', 'announcement:announcement:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @PostMapping("/image")
     public Result<Long> uploadAnnouncementImage(@RequestParam("file") MultipartFile file,
                                                   @RequestParam(value = "announcementId", required = false) Long announcementId) {
@@ -59,7 +59,7 @@ public class AdminAnnouncementController {
      * @param pageQuery 查询条件
      * @return 公告列表
      */
-    @PreAuthorize("@ss.hasPermi('announcement:announcement:list')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @GetMapping("/list")
     public Result<PageVO<Announcement>> queryList(@Validated AdminAnnouncementPageQuery pageQuery) {
         log.info("查询公告列表:{}", pageQuery);
@@ -72,7 +72,7 @@ public class AdminAnnouncementController {
      * @param id 公告ID
      * @return 公告信息
      */
-    @PreAuthorize("@ss.hasPermi('announcement:announcement:query')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @GetMapping("/{id}")
     public Result<Announcement> getAnnouncementById(@PathVariable("id") Long id) {
         log.info("根据ID查询公告:{}", id);
@@ -85,7 +85,7 @@ public class AdminAnnouncementController {
      * @param announcementDTO 公告信息
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('announcement:announcement:add')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @PostMapping
     public Result<Void> addAnnouncement(@Validated @RequestBody AnnouncementDTO announcementDTO) {
         log.info("新增公告:{}", announcementDTO);
@@ -99,7 +99,7 @@ public class AdminAnnouncementController {
      * @param announcementDTO 公告信息
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('announcement:announcement:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @PutMapping("/{id}")
     public Result<Void> updateAnnouncement(@PathVariable("id") Long id, @Validated @RequestBody AnnouncementDTO announcementDTO) {
         log.info("修改公告:{}, 数据:{}", id, announcementDTO);
@@ -112,7 +112,7 @@ public class AdminAnnouncementController {
      * @param ids 公告ID列表
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('announcement:announcement:remove')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @DeleteMapping("/{ids}")
     public Result<Void> deleteAnnouncementById(@PathVariable("ids") List<Long> ids) {
         log.info("根据ID删除公告:{}", ids);
@@ -126,7 +126,7 @@ public class AdminAnnouncementController {
      * @param status 状态：true=可见，false=不可见
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('announcement:announcement:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @PutMapping("/{id}/status")
     public Result<Void> updateAnnouncementStatus(@PathVariable("id") Long id, @RequestParam("status") Boolean status) {
         log.info("修改公告状态: id={}, status={}", id, status);
@@ -140,7 +140,7 @@ public class AdminAnnouncementController {
      * @param pinned 置顶状态：true=置顶，false=不置顶
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('announcement:announcement:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @PutMapping("/{id}/pinned")
     public Result<Void> updateAnnouncementPinned(@PathVariable("id") Long id, @RequestParam("pinned") Boolean pinned) {
         log.info("修改公告置顶状态: id={}, pinned={}", id, pinned);

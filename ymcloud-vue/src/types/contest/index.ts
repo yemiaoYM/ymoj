@@ -61,14 +61,6 @@ export type ContestVO = {
    */
   visibility: number;
   /**
-   * 当前用户是否可赛前预览及管理该比赛
-   */
-  canManage: boolean;
-  /**
-   * 当前用户是否具备克隆源比赛的资格，选题另按原题状态检查
-   */
-  canClone: boolean;
-  /**
    * 参与人数
    */
   count: number;

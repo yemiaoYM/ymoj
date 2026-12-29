@@ -59,8 +59,7 @@ public class StorageConfigServiceImpl implements StorageConfigService {
                 .eq(StringUtils.hasText(query.getStatus()), StorageConfig::getStatus, query.getStatus())
                 .orderByAsc(StorageConfig::getId)
                 .page(Page.of(query.getPageNo(), query.getPageSize()));
-        Set<String> used = referencedKeys(page.getRecords());
-        return PageVO.of(page, config -> view(config, used));
+        return PageVO.of(page, this::view);
     }
 
     /**
@@ -74,7 +73,9 @@ public class StorageConfigServiceImpl implements StorageConfigService {
         if (config == null) {
             throw new FileException("存储配置不存在", HttpStatus.NOT_FOUND);
         }
-        return view(config, referencedKeys(List.of(config)));
+        StorageConfigVO view = view(config);
+        view.setReferenced(!referencedKeys(List.of(config)).isEmpty());
+        return view;
     }
 
     /**
@@ -252,16 +253,13 @@ public class StorageConfigServiceImpl implements StorageConfigService {
     }
 
     /**
-     * 返回管理视图和可操作状态
+     * 返回脱敏的存储配置
      * @param config 配置记录
-     * @param used 已引用的配置标识
      * @return 脱敏配置视图
      */
-    private StorageConfigVO view(StorageConfig config, Set<String> used) {
+    private StorageConfigVO view(StorageConfig config) {
         StorageConfigVO view = BeanUtil.copyProperties(config, StorageConfigVO.class);
         view.setId(config.getId().toString());
-        view.setReferenced(used.contains(config.getConfigKey()));
-        view.setCanDelete(!"Y".equals(view.getStatus()) && !view.getReferenced());
         view.setCredentialConfigured(StringUtils.hasText(config.getAccessKey()) && StringUtils.hasText(config.getSecretKey()));
         return view;
     }
@@ -270,7 +268,7 @@ public class StorageConfigServiceImpl implements StorageConfigService {
      * 存储凭据维护和默认配置切换仅允许超级管理员执行
      */
     private void requireSuperAdmin() {
-        if (!SecurityUtils.isSuperAdmin(SecurityUtils.getAuthentication())) {
+        if (!SecurityUtils.isSuperAdmin()) {
             throw new AccessDeniedException("仅超级管理员可以维护存储配置");
         }
     }

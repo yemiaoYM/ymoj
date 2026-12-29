@@ -5,7 +5,6 @@
         <template #header>
           <x-flex align="center" :size="8">
             <span class="card-title">存储配置</span>
-            <el-tag v-if="!userStore.isSuperAdmin" type="info">只读</el-tag>
           </x-flex>
         </template>
         <x-flex align="center" justify="space-between" :size="12" class="toolbar">
@@ -28,7 +27,6 @@
           </el-form>
           <x-flex :size="10" class="toolbar-actions">
             <el-button
-              v-if="canOperate('add')"
               type="primary"
               plain
               :icon="Plus"
@@ -59,11 +57,10 @@
               <el-tag :type="row.status === 'Y' ? 'success' : 'info'">{{ row.status === 'Y' ? '当前默认' : '备用' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column v-if="userStore.isSuperAdmin" label="操作" width="250" align="center">
+          <el-table-column label="操作" width="250" align="center">
             <template #default="{ row }">
               <x-flex class="storage-actions" align="center" justify="center" :size="4" :wrap="false">
                 <el-button
-                  v-if="canEdit()"
                   type="success"
                   text
                   size="small"
@@ -74,7 +71,6 @@
                   修改
                 </el-button>
                 <el-tooltip
-                  v-if="canOperate('activate')"
                   content="请先修改配置，填写访问密钥。"
                   :disabled="row.credentialConfigured"
                   placement="top"
@@ -92,12 +88,11 @@
                   </span>
                 </el-tooltip>
                 <el-button
-                  v-if="canOperate('remove')"
                   type="danger"
                   text
                   size="small"
                   :icon="Delete"
-                  :disabled="!canDelete(row) || buttonLoading"
+                  :disabled="buttonLoading"
                   @click="handleDelete(row)"
                 >
                   删除
@@ -227,7 +222,6 @@ import { useFormDialog } from '@/hooks/dialog/useFormDialog';
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { Plus, Refresh, Edit, Delete, Search } from '@element-plus/icons-vue';
-import { useUserStore } from '@/stores/user';
 import {
   activateStorageConfig,
   addStorageConfig,
@@ -239,7 +233,6 @@ import {
 import type { StorageConfigDTO, StorageConfigVO } from '@/types/storage';
 
 //data
-const userStore = useUserStore();
 const configs = ref<StorageConfigVO[]>([]);
 const { loading, withLoading } = useLoading();
 const loaded = ref(false);
@@ -277,12 +270,7 @@ const rules: FormRules<StorageConfigDTO> = {
 };
 
 //methods
-const canOperate = (operation: string) => userStore.isSuperAdmin
-  && userStore.hasEveryPermission([`file:storage:${operation}`]);
 
-const canEdit = () => canOperate('edit');
-
-const canDelete = (row: StorageConfigVO) => row.canDelete;
 
 const canSetDefault = (row: StorageConfigVO) => row.status !== 'Y'
   && row.credentialConfigured;
@@ -311,7 +299,7 @@ const clearCredentials = () => {
 };
 
 const handleAdd = () => {
-  if (!canOperate('add') || buttonLoading.value) {
+  if (buttonLoading.value) {
     return;
   }
   editingConfig.value = null;
@@ -319,9 +307,6 @@ const handleAdd = () => {
 };
 
 const handleEdit = (row: StorageConfigVO) => runAction(async () => {
-  if (!canEdit()) {
-    return;
-  }
   const { data } = await getStorageConfig(row.id);
   const config = data.data;
   editingConfig.value = config;
@@ -343,9 +328,6 @@ const handleEdit = (row: StorageConfigVO) => runAction(async () => {
 });
 
 const handleSave = () => runAction(async () => {
-  if (!canOperate(editingConfig.value ? 'edit' : 'add')) {
-    return;
-  }
   const valid = await formRef.value?.validate();
   if (!valid) {
     return;
@@ -377,7 +359,7 @@ const handleSave = () => runAction(async () => {
 });
 
 const handleActivate = (row: StorageConfigVO) => runAction(async () => {
-  if (!canOperate('activate') || !canSetDefault(row)) {
+  if (!canSetDefault(row)) {
     return;
   }
   await modal.confirm(
@@ -390,9 +372,6 @@ const handleActivate = (row: StorageConfigVO) => runAction(async () => {
 });
 
 const handleDelete = (row: StorageConfigVO) => runAction(async () => {
-  if (!canOperate('remove') || !canDelete(row)) {
-    return;
-  }
   await modal.confirm(`是否删除未使用的存储配置“${row.configKey}”？`, '删除确认');
   await deleteStorageConfig(row.id);
   if (configs.value.length === 1 && pageNo.value > 1) {

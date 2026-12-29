@@ -22,8 +22,6 @@ export type StorageFileVO = {
    */
   createdTime: string | null;
   url: string | null;
-  canDownload: boolean;
-  canDelete: boolean;
 };
 
 /**
@@ -79,7 +77,6 @@ export type StorageConfigVO = {
   accessPolicy: '0' | '1' | '2';
   remark: string | null;
   status: 'Y' | 'N';
-  referenced: boolean;
+  referenced?: boolean | null;
   credentialConfigured: boolean;
-  canDelete: boolean;
 };

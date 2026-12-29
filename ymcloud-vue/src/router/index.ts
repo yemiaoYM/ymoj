@@ -1,3 +1,4 @@
+import { PROBLEM_ROLES } from '@/constants/role';
 import { createRouter, createWebHistory, START_LOCATION } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 import { usePermissionStore } from '@/stores/permission';
@@ -45,7 +46,7 @@ router.beforeEach(async (to, from) => {
   const loginTarget = { path: loginPath, query: { redirect: to.fullPath } };
 
   try {
-    if (userStore.token) {
+    if (userStore.token && !userStore.user) {
       await userStore.getUserInfo();
     }
     if (!userStore.isLogin) {
@@ -59,16 +60,19 @@ router.beforeEach(async (to, from) => {
       return true;
     }
     if (isAdmin) {
-      if (!userStore.hasPermission('admin:access')) {
+      if (!userStore.hasAnyRole(PROBLEM_ROLES)) {
         permissionStore.resetRoutes();
         return { path: '/' };
       }
-      const routesLoaded = permissionStore.isRoutesLoaded;
-      await permissionStore.generateSidebarRouters();
+      permissionStore.generateSidebarRouters();
       if (!userStore.isLogin) {
         return loginTarget;
       }
-      if (!routesLoaded && permissionStore.isRoutesLoaded) {
+      const resolved = router.resolve(to.fullPath);
+      if (!resolved.name) {
+        return { path: '/403', replace: true };
+      }
+      if (to.name !== resolved.name) {
         return { path: to.path, query: to.query, hash: to.hash, replace: true };
       }
     }

@@ -31,7 +31,7 @@ public class AdminRemoteProblemController {
      * @param request 平台与题号，不包含登录凭据
      * @return 尚未入库的题面草稿
      */
-    @PreAuthorize("@ss.hasPermi('problem:problem:add')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping
     public Result<RemoteProblemVO> fetch(@Validated @RequestBody RemoteProblemDTO request) {
         log.info("复制远程题面，平台：{}，题号：{}", request.getPlatform(), request.getProblemId());

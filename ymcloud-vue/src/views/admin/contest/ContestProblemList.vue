@@ -11,7 +11,6 @@
         <!-- 操作区域 -->
         <x-flex align="center" style="padding-bottom: 15px;" :size="10">
           <el-button
-            v-permission="['contest:problem:add']"
             plain
             type="primary"
             :icon="Plus"
@@ -22,7 +21,6 @@
             添加题目
           </el-button>
           <el-button
-            v-permission="['contest:problem:edit']"
             plain
             type="primary"
             :icon="Sort"
@@ -30,7 +28,6 @@
             @click="onOpenOrder"
           >调整顺序</el-button>
           <el-button
-            v-permission="['contest:problem:remove']"
             plain
             type="danger"
             :icon="Delete"
@@ -75,7 +72,6 @@
             <template #default="scope">
               <x-flex :size="5" justify="center">
                 <el-button
-                  v-permission="['contest:problem:edit']"
                   class="operation-button"
                   type="primary"
                   size="small"
@@ -86,7 +82,6 @@
                   编辑
                 </el-button>
                 <el-button
-                  v-permission="['contest:problem:remove']"
                   class="operation-button"
                   type="danger"
                   size="small"
@@ -204,7 +199,6 @@
           <x-flex :size="10">
             <el-button :disabled="buttonLoading" @click="addProblemDialogVisible = false">取消</el-button>
             <el-button
-              v-permission="['contest:problem:add']"
               type="primary"
               :disabled="problemIds.length === 0 || selectedProblems.length > remainingSlots"
               :loading="buttonLoading"
@@ -279,7 +273,6 @@
         <span class="dialog-footer">
           <el-button :disabled="buttonLoading" @click="editProblemDialogVisible = false">取消</el-button>
           <el-button
-            v-permission="['contest:problem:edit']"
             type="primary"
             :loading="buttonLoading"
             @click="confirmEditProblem"

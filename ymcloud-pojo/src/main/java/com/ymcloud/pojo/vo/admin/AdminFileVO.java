@@ -73,14 +73,6 @@ public class AdminFileVO {
      */
     private String url;
 
-    /**
-     * 当前用户是否具有下载权限
-     */
-    private Boolean canDownload;
 
-    /**
-     * 当前用户是否具有删除权限
-     */
-    private Boolean canDelete;
 
 }

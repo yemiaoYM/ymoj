@@ -56,9 +56,16 @@
     </select>
 
 
-    <select id="pagePublicSubmissions" resultMap="authorizedEntityMap">
+    <resultMap id="submissionTableMap" type="com.ymcloud.pojo.vo.oj.SubmissionTableVO" autoMapping="true">
+        <id column="id" property="submissionId"/>
+        <result column="status" property="status" javaType="com.ymcloud.pojo.enums.JudgeStatus"
+                typeHandler="com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler"/>
+    </resultMap>
+    <select id="pagePublicSubmissions" resultMap="submissionTableMap">
         <bind name="practiceContestId" value="@com.ymcloud.common.constant.JudgeConstants@PRACTICE_CONTEST_ID"/>
-        SELECT j.* FROM judge j JOIN problem p ON p.id = j.problem_id
+        SELECT j.id, j.execution_id, j.problem_title, j.display_id, j.username, j.language, j.code_length,
+               j.status, j.score, j.time, j.memory, j.judge_server, j.created_time
+        FROM judge j JOIN problem p ON p.id = j.problem_id
         WHERE j.contest_id = #{practiceContestId} AND <include refid="com.ymcloud.core.web.mapper.ProblemMapper.accessPredicate"/>
         <if test="query.isMine">AND j.user_id = #{scope.userId}</if>
         <if test="query.status != null">AND j.status = #{query.status}</if>

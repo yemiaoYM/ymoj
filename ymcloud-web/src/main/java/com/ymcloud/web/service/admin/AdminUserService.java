@@ -4,6 +4,7 @@ import com.ymcloud.pojo.dto.admin.ResetUserPasswordDTO;
 import com.ymcloud.pojo.dto.admin.UpdateUserStatusDTO;
 import com.ymcloud.pojo.dto.admin.UserDTO;
 import com.ymcloud.pojo.entity.User;
+import com.ymcloud.pojo.enums.RoleType;
 import com.ymcloud.pojo.query.admin.AdminUserPageQuery;
 import com.ymcloud.pojo.vo.common.PageVO;
 
@@ -61,4 +62,11 @@ public interface AdminUserService {
      * @param user 用户
      */
     void updateUser(UserDTO user);
+
+    /**
+     * 修改用户的唯一角色，内置超级管理员的角色固定为 ROOT
+     * @param id 目标用户 ID
+     * @param role 新角色
+     */
+    void updateUserRole(Long id, RoleType role);
 }

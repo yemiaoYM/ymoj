@@ -41,10 +41,6 @@ public class CacheConstants {
      */
     public static final String JUDGE_KEY = "judge:";
 
-    /**
-     * 评测状态 redis key
-     */
-    public static final String FILE_KEY = "file";
 
     /**
      * 邮箱验证码防重提交 redis key

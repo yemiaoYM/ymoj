@@ -39,15 +39,14 @@
         <x-flex align="center" justify="space-between">
           <el-text tag="b" type="primary" size="large">文件列表</el-text>
           <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
-            <el-button v-if="canUpload" type="primary" plain icon="Upload" :disabled="pending" @click="handleUpload">
+            <el-button type="primary" plain icon="Upload" :disabled="pending" @click="handleUpload">
               上传文件
             </el-button>
             <el-button
-              v-if="canRemove"
               type="danger"
               plain
               icon="Delete"
-              :disabled="!canDeleteSelection || loading || pending"
+              :disabled="!ids.length || loading || pending"
               @click="handleDelete()"
             >
               删除
@@ -96,7 +95,7 @@
         <el-table-column label="操作" fixed="right" width="128" align="center">
           <template #default="{ row }">
             <x-flex class="row-actions" :wrap="false" :size="8" justify="center">
-              <el-tooltip v-if="row.canDownload" content="下载" placement="top">
+              <el-tooltip content="下载" placement="top">
                 <el-button
                   v-if="row.bizType === FILE_BIZ_TYPES.GENERAL.value"
                   tag="a"
@@ -129,7 +128,7 @@
                   复制网址
                 </el-button>
               </el-tooltip>
-              <el-tooltip v-if="canRemove && row.canDelete" content="删除" placement="top">
+              <el-tooltip content="删除" placement="top">
                 <el-button
                   link
                   type="primary"
@@ -199,11 +198,10 @@
 <script setup lang="ts">
 //import
 import modal from '@/plugins/modal';
-import { computed, onMounted, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { ElMessage, type UploadUserFile } from 'element-plus';
 import { formatBytes } from '@/utils/utils';
 import useClipboard from 'vue-clipboard3';
-import { useUserStore } from '@/stores/user';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
@@ -212,7 +210,6 @@ import { FILE_BIZ_TYPES } from '@/constants/file';
 import type { FilePageQuery, StorageFileVO } from '@/types/storage';
 
 //data
-const userStore = useUserStore();
 const { toClipboard } = useClipboard();
 const queryParams = ref<FilePageQuery>({
   pageNum: 1,
@@ -224,16 +221,11 @@ const queryParams = ref<FilePageQuery>({
 const fileList = ref<StorageFileVO[]>([]);
 const total = ref(0);
 const { loading, withLoading } = useLoading();
-const { ids, selectedRows: selectedFiles, handleSelectionChange } = useTableSelection((file: StorageFileVO) => file.id);
-const canDeleteSelection = computed(() =>
-  selectedFiles.value.length > 0 && selectedFiles.value.every(file => file.canDelete),
-);
+const { ids, handleSelectionChange } = useTableSelection((file: StorageFileVO) => file.id);
 const { pending, beforeChange: runAction } = useAsyncChange();
 const uploadVisible = ref(false);
 const uploadFiles = ref<UploadUserFile[]>([]);
 const uploadProgress = ref(0);
-const canUpload = computed(() => userStore.hasEveryPermission(['file:file:upload']));
-const canRemove = computed(() => userStore.hasPermission('file:file:remove'));
 const businessTypesByCode = Object.fromEntries(
   Object.values(FILE_BIZ_TYPES).map(item => [item.value, item]),
 );
@@ -256,9 +248,6 @@ const resetQuery = () => {
 };
 
 const handleDownload = (row: StorageFileVO) => runAction(async () => {
-  if (!row.canDownload) {
-    return;
-  }
   const response = await downloadAdminFile(row.id);
   const blob = response.data;
   if (!response.headers['content-disposition']) {
@@ -287,9 +276,6 @@ const handleCopyUrl = async (row: StorageFileVO) => {
 
 const handleDelete = (row?: StorageFileVO) => runAction(async () => {
   const fileIds = row?.id || ids.value;
-  if (!canRemove.value || (row ? !row.canDelete : !canDeleteSelection.value)) {
-    return false;
-  }
   await modal.confirm('是否确认删除选中的" '+ fileIds +' "文件?' , '删除确认', '删除');
   await deleteAdminFiles(fileIds);
   ElMessage.success('删除成功');
@@ -297,9 +283,6 @@ const handleDelete = (row?: StorageFileVO) => runAction(async () => {
 });
 
 const handleUpload = () => {
-  if (!canUpload.value) {
-    return;
-  }
   uploadFiles.value = [];
   uploadProgress.value = 0;
   uploadVisible.value = true;
@@ -309,7 +292,7 @@ const handleUploadExceed = () => ElMessage.warning('一次选择一个文件，�
 
 const submitUpload = () => runAction(async () => {
   const file = uploadFiles.value[0]?.raw;
-  if (!file || !canUpload.value) {
+  if (!file) {
     return;
   }
   if (file.size > 50 * 1024 * 1024) {

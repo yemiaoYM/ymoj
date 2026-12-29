@@ -314,9 +314,6 @@ public class AdminProblemServiceImpl implements AdminProblemService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateProblemVisibility(Long id, Integer visibility) {
-        if (!SecurityUtils.isAdmin()) {
-            throw new ProblemException("仅普通管理员及以上可以修改题目公开状态", HttpStatus.FORBIDDEN);
-        }
         //检查可见性参数
         if (visibility == null || (visibility < ProblemConstants.PUBLIC || visibility > ProblemConstants.PRIVATE)) {
             throw new ProblemException("可见性参数错误", HttpStatus.BAD_REQUEST);
@@ -329,6 +326,7 @@ public class AdminProblemServiceImpl implements AdminProblemService {
         if (problem == null) {
             throw new ProblemNotExistException();
         }
+        resourceAccess.requireManageProblem(problem);
         if (problemEntityService.hasActiveContestReference(id, LocalDateTime.now())) {
             throw new ProblemException("题目仍被未结束的非克隆比赛引用，不能修改公开状态");
         }

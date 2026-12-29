@@ -15,14 +15,14 @@
             :preview-src-list="images"
             :initial-index="index"
           />
-          <x-flex v-if="canEdit" justify="space-between" :size="4">
+          <x-flex justify="space-between" :size="4">
             <el-button text size="small" :disabled="busy || index === 0" @click="onMove(index, -1)">前移</el-button>
             <el-button text size="small" :disabled="busy || index === images.length - 1" @click="onMove(index, 1)">后移</el-button>
             <el-button text type="danger" size="small" :disabled="busy" @click="onRemove(index)">移除</el-button>
           </x-flex>
         </x-flex>
         <ImageCropUpload
-          v-if="canEdit && images.length < 10"
+          v-if="images.length < 10"
           :disabled="!loaded || busy"
           :aspect-ratio="[16, 9]"
           :output-width="1600"
@@ -37,12 +37,12 @@
       <el-text v-if="dirty" type="warning">列表有未保存的更改。移除仅取消首页展示，不删除存储文件。</el-text>
       <x-flex v-if="pendingUpload" align="center">
         <el-text type="warning">图片上传失败，所选图片已保留。</el-text>
-        <el-button :disabled="busy || !canEdit" @click="onUpload(pendingUpload)">重试上传</el-button>
+        <el-button :disabled="busy" @click="onUpload(pendingUpload)">重试上传</el-button>
       </x-flex>
     </x-flex>
     <template #footer>
       <x-flex>
-        <el-button v-if="canEdit" type="primary" :loading="saving" :disabled="!loaded || uploading" @click="onSave">保存轮播图</el-button>
+        <el-button type="primary" :loading="saving" :disabled="!loaded || uploading" @click="onSave">保存轮播图</el-button>
         <el-button :icon="Refresh" :disabled="loading || busy" @click="onReload">重新加载</el-button>
       </x-flex>
     </template>
@@ -56,11 +56,8 @@ import { ElMessage } from 'element-plus';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import ImageCropUpload from '@/components/common/ImageCropUpload.vue';
 import { getPublicCarousel, saveCarousel, uploadCarousel } from '@/api/system';
-import { useUserStore } from '@/stores/user';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
 
-const userStore = useUserStore();
-const canEdit = computed(() => userStore.hasEveryPermission(['system:setting:edit']));
 const images = ref<string[]>([]);
 const loaded = ref(false);
 const loading = ref(false);
@@ -112,7 +109,7 @@ async function onReload() {
 }
 
 async function onUpload(file: File) {
-  if (!canEdit.value || !loaded.value || busy.value || images.value.length >= 10) {
+  if (!loaded.value || busy.value || images.value.length >= 10) {
     return;
   }
   uploading.value = true;
@@ -144,7 +141,7 @@ async function onUpload(file: File) {
 }
 
 function onMove(index: number, offset: number) {
-  if (busy.value || !canEdit.value || !loaded.value) {
+  if (busy.value || !loaded.value) {
     return;
   }
   const image = images.value.splice(index, 1)[0];
@@ -155,14 +152,14 @@ function onMove(index: number, offset: number) {
 }
 
 function onRemove(index: number) {
-  if (!busy.value && canEdit.value && loaded.value) {
+  if (!busy.value && loaded.value) {
     images.value.splice(index, 1);
     dirty.value = true;
   }
 }
 
 async function onSave() {
-  if (!canEdit.value || !loaded.value || busy.value) {
+  if (!loaded.value || busy.value) {
     return;
   }
   const saved = await saveImages(async () => {

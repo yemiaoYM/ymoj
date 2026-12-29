@@ -24,9 +24,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     private PasswordService passwordService;
 
     @Autowired
-    private AuthorizationService authorizationService;
-
-    @Autowired
     private UserEntityService userEntityService;
 
     /**
@@ -50,10 +47,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         }
         //3.校验密码以及试错次数控制
         passwordService.validate(user);
-        //4.查询角色和权限信息
-        LoginUser loginUser = new LoginUser(user);
-        authorizationService.loadAuthorities(loginUser);
-        //5.返回UserDetails对象
-        return loginUser;
+        return new LoginUser(user);
     }
 }

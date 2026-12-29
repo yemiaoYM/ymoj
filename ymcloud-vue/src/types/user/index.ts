@@ -1,9 +1,11 @@
+import type { RoleType } from '@/constants/role';
 import type { PageQuery } from '@/types';
 
 /**
  * 后台用户资料
  */
 export type User = {
+  role: RoleType;
   /**
    * 用户ID
    */
@@ -183,11 +185,7 @@ export type UserProfile = {
   /**
    * 用户角色信息
    */
-  roles: string[];
-  /**
-   * 用户权限信息
-   */
-  permissions: string[];
+  role: RoleType;
 };
 
 /**
@@ -329,6 +327,7 @@ export type UpdateUserEmailDTO = {
  * 后台用户查询条件
  */
 export type AdminUserPageQuery = PageQuery & {
+  role?: RoleType | null;
   /**
    * 用户名
    */

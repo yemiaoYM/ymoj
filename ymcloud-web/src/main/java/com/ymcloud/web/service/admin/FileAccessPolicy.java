@@ -1,9 +1,9 @@
 package com.ymcloud.web.service.admin;
 
 import com.ymcloud.common.constant.HttpStatus;
+import com.ymcloud.common.constant.ProblemConstants;
 import com.ymcloud.common.exception.file.FileException;
 import com.ymcloud.core.security.domain.LoginUser;
-import com.ymcloud.core.security.service.PermissionService;
 import com.ymcloud.core.security.service.ResourceAccessService;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.core.web.dao.AnnouncementEntityService;
@@ -27,9 +27,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class FileAccessPolicy {
-
-    @Autowired
-    private PermissionService permissions;
 
     @Autowired
     private ResourceAccessService resourceAccess;
@@ -67,6 +64,12 @@ public class FileAccessPolicy {
         }
         var auth = SecurityUtils.getAuthentication();
         if (!(auth != null && auth.getPrincipal() instanceof LoginUser)) {
+            if (id != null && contestId == null && file.getBizType() == FileBizType.PROBLEM) {
+                Problem problem = problems.getById(id);
+                if (problem != null && resourceAccess.effectiveVisibility(problem) == ProblemConstants.PUBLIC) {
+                    return;
+                }
+            }
             throw new FileException("请登录后访问文件", HttpStatus.UNAUTHORIZED);
         }
         if (id == null) {
@@ -90,7 +93,7 @@ public class FileAccessPolicy {
             resourceAccess.requireContestAccess(contest);
         } else {
             require(file.getBizType() == FileBizType.ANNOUNCEMENT && announcements.getById(id) != null
-                    && permissions.hasPermi("announcement:announcement:query"));
+                    && SecurityUtils.isAdmin());
         }
     }
 
@@ -100,10 +103,8 @@ public class FileAccessPolicy {
      * @param id 已有业务记录主键，新建草稿时为空
      */
     public void requireImageUpload(FileBizType type, Long id) {
-        String action = id == null ? "add" : "edit";
         switch (type) {
             case PROBLEM -> {
-                require(permissions.hasPermi("problem:problem:" + action));
                 resourceAccess.requireProblemManager();
                 if (id != null) {
                     Problem problem = problems.getById(id);
@@ -111,77 +112,16 @@ public class FileAccessPolicy {
                 }
             }
             case CONTEST -> {
-                require(permissions.hasPermi("contest:contest:" + action));
                 resourceAccess.requireContestManager();
                 if (id != null) {
                     Contest contest = contests.getById(id);
                     require(contest != null && resourceAccess.canManageContest(contest));
                 }
             }
-            case ANNOUNCEMENT -> require(permissions.hasPermi("announcement:announcement:" + action)
+            case ANNOUNCEMENT -> require(SecurityUtils.isAdmin()
                     && (id == null || announcements.getById(id) != null));
             default -> throw new FileException("不支持的正文业务类型", HttpStatus.BAD_REQUEST);
         }
-    }
-
-    /**
-     * 判断通用文件列表功能权限
-     * @return 是否可查询通用文件
-     */
-    public boolean canListGeneralFiles() {
-        return permissions.hasPermi("file:file:list");
-    }
-
-    /**
-     * 判断独立的私有文件功能权限
-     * @return 是否可访问普通私有文件
-     */
-    public boolean canAccessPrivateFiles() {
-        return permissions.hasPermi("file:file:private");
-    }
-
-    /**
-     * 判断测试数据功能权限，具体原题仍需归属检查
-     * @return 是否具有题目数据查询能力
-     */
-    public boolean canAccessTestData() {
-        return permissions.hasPermi("problem:testcase:query") && resourceAccess.isProblemManager();
-    }
-
-    /**
-     * 判断单条文件是否可进入列表
-     * @param file 文件元数据
-     * @return 是否允许列出
-     */
-    public boolean canList(FileInfo file) {
-        if (file == null) {
-            return false;
-        }
-        if (file.getBizType() == FileBizType.TEST_DATA) {
-            return canAccessTestData() && canAccessResource(file);
-        }
-        return canListGeneralFiles() && (file.getBizType() == FileBizType.GENERAL || canAccessPrivateFiles()) && canAccessResource(file);
-    }
-
-    /**
-     * 检查下载功能及所属资源
-     * @param file 文件元数据
-     * @return 是否允许下载
-     */
-    public boolean canDownload(FileInfo file) {
-        return file != null && canDownloadAuthorizedFile(file) && canAccessResource(file);
-    }
-
-    /**
-     * 为已经通过 SQL 资源过滤的列表计算下载按钮，避免逐行重复查库
-     * @param file 已通过资源范围检查的文件
-     * @return 是否具有相应下载功能权限
-     */
-    public boolean canDownloadAuthorizedFile(FileInfo file) {
-        if (file.getBizType() == FileBizType.TEST_DATA) {
-            return canAccessTestData();
-        }
-        return permissions.hasPermi("file:file:download") && (file.getBizType() == FileBizType.GENERAL || canAccessPrivateFiles());
     }
 
     /**
@@ -192,22 +132,7 @@ public class FileAccessPolicy {
     public boolean canDelete(FileInfo file) {
         return file != null && file.getBizType() == FileBizType.GENERAL
                 && (file.getBizId() == null || Long.valueOf(0L).equals(file.getBizId()))
-                && permissions.hasPermi("file:file:remove");
-    }
-
-    /**
-     * 校验普通上传功能及公开范围
-     */
-    public void requireUpload() {
-        require(permissions.hasPermi("file:file:upload"));
-    }
-
-    /**
-     * 校验直接下载入口
-     * @param file 文件元数据
-     */
-    public void requireDownload(FileInfo file) {
-        require(canDownload(file));
+                && SecurityUtils.isAdmin();
     }
 
     /**
@@ -216,23 +141,6 @@ public class FileAccessPolicy {
      */
     public void requireDelete(FileInfo file) {
         require(canDelete(file));
-    }
-
-    /**
-     * 业务专属文件按资源管理归属校验，不能用全局文件权限绕过
-     * @param file 文件元数据
-     * @return 是否可访问所属资源文件
-     */
-    private boolean canAccessResource(FileInfo file) {
-        if (file.getBizType() == FileBizType.TEST_DATA || file.getBizType() == FileBizType.PROBLEM) {
-            Problem problem = problems.getById(file.getBizId());
-            return problem != null && resourceAccess.canManageProblem(problem);
-        }
-        if (file.getBizType() == FileBizType.CONTEST) {
-            Contest contest = contests.getById(file.getBizId());
-            return contest != null && resourceAccess.canManageContest(contest);
-        }
-        return true;
     }
 
     /**

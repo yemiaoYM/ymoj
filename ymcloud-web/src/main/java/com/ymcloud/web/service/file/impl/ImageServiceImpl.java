@@ -33,6 +33,9 @@ public class ImageServiceImpl implements ImageService {
     @Autowired
     private FileService storedFiles;
 
+    @Autowired
+    private FileAccessPolicy access;
+
     /**
      * 校验真实格式并保存公开图片原始内容
      *
@@ -57,6 +60,7 @@ public class ImageServiceImpl implements ImageService {
      */
     @Override
     public Long upload(MultipartFile upload, ImageUploadBO bo) {
+        access.requireImageUpload(bo.getBizType(), bo.getBizId());
         return saveImage(upload, bo);
     }
 

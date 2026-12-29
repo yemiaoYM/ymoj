@@ -141,10 +141,6 @@ public class ContestServiceImpl implements ContestService {
         ContestVO contestVO = BeanUtil.copyProperties(contest, ContestVO.class);
         //查询当前用户的比赛权限
         contestVO.setAccess(resourceAccess.canAccessContest(contest));
-        contestVO.setCanManage(resourceAccess.canManageContest(contest));
-        contestVO.setCanClone(resourceAccess.isContestManager()
-                && (resourceAccess.canManageContest(contest)
-                || (contestVO.getAccess() && !LocalDateTime.now().isBefore(contest.getEndTime()))));
         Long count = contestUserEntityService.lambdaQuery()
                 .eq(ContestUser::getContestId, contestId)
                 .count();
@@ -308,7 +304,6 @@ public class ContestServiceImpl implements ContestService {
         return PageVO.of(judgePage,judge->{
             SubmissionTableVO vo= BeanUtil.copyProperties(judge,SubmissionTableVO.class);
             vo.setSubmissionId(judge.getId());
-            vo.setCanRejudge(resourceAccess.canManageContest(contest));
             return vo;
         });
     }
@@ -351,7 +346,6 @@ public class ContestServiceImpl implements ContestService {
             SubmissionTableVO vo= BeanUtil.copyProperties(judge,SubmissionTableVO.class);
             vo.setSubmissionId(judge.getId());
             //如果为管理员或者比赛创建者则不限制
-            vo.setCanRejudge(canManage);
             if (canManage) {
                 return vo;
             }

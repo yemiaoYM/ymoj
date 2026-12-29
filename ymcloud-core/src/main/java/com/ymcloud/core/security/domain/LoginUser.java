@@ -1,5 +1,6 @@
 package com.ymcloud.core.security.domain;
 
+import com.alibaba.fastjson2.annotation.JSONField;
 import com.ymcloud.pojo.entity.User;
 import com.ymcloud.pojo.enums.UserStatus;
 import lombok.Data;
@@ -9,9 +10,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * @PackageName: com.ymcloud.core.security.domain
@@ -69,38 +68,21 @@ public class LoginUser implements UserDetails {
     private User user;
 
     /**
-     * 用户角色信息
+     * 使用数据库用户创建认证身份
+     * @param user 登录用户
      */
-    private List<String> roles;
-
-    /**
-     * 用户权限信息
-     */
-    private List<String> permissions;
-
     public LoginUser(User user) {
         this.user = user;
     }
 
-    public LoginUser(User user, List<String> roles, List<String> permissions) {
-        this.user = user;
-        this.roles = roles;
-        this.permissions = permissions;
-    }
-
     /**
-     * 返回权限列表
+     * 从当前用户角色生成 Spring Security 授权
+     * @return 当前身份的角色授权
      */
+    @JSONField(serialize = false, deserialize = false)
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        Set<GrantedAuthority> authorities = new HashSet<>();
-        for (String role : roles) {
-            authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
-        }
-        for (String perm : permissions) {
-            authorities.add(new SimpleGrantedAuthority(perm));
-        }
-        return authorities;
+        return List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().getCode()));
     }
 
     /**

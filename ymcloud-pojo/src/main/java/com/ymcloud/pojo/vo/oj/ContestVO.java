@@ -67,14 +67,6 @@ public class ContestVO implements Serializable {
      */
     private Integer visibility;
     /**
-     * 当前用户是否可赛前预览及管理该比赛
-     */
-    private Boolean canManage;
-    /**
-     * 当前用户是否具备克隆源比赛的资格，选题另按原题状态检查
-     */
-    private Boolean canClone;
-    /**
      * 参与人数
      */
     private Long count;

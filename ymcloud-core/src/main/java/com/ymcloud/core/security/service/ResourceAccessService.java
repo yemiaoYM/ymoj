@@ -10,7 +10,6 @@ import com.ymcloud.common.exception.contest.ContestNotStartException;
 import com.ymcloud.common.exception.problem.ProblemNotExistException;
 import com.ymcloud.common.exception.problem.ProblemPermissionException;
 import com.ymcloud.common.exception.submission.SubmissionException;
-import com.ymcloud.core.security.domain.LoginUser;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.core.web.dao.ContestEntityService;
 import com.ymcloud.core.web.dao.ContestUserEntityService;
@@ -51,10 +50,8 @@ public class ResourceAccessService {
      * @return 是否可创建题目及管理本人原题
      */
     public boolean isProblemManager() {
-        LoginUser user = SecurityUtils.getLoginUser();
-        return SecurityUtils.isAdmin()
-                || user.getRoles().contains(RoleType.PROBLEM_SETTER.getCode())
-                || user.getRoles().contains(RoleType.CONTEST_MANAGER.getCode());
+        RoleType role = SecurityUtils.getUser().getRole();
+        return SecurityUtils.isAdmin() || role == RoleType.PROBLEM_ADMIN || role == RoleType.CONTEST_ADMIN;
     }
 
     /**
@@ -62,7 +59,7 @@ public class ResourceAccessService {
      * @return 是否可创建比赛
      */
     public boolean isContestManager() {
-        return SecurityUtils.isAdmin() || SecurityUtils.getLoginUser().getRoles().contains(RoleType.CONTEST_MANAGER.getCode());
+        return SecurityUtils.isAdmin() || SecurityUtils.getUser().getRole() == RoleType.CONTEST_ADMIN;
     }
 
     /**

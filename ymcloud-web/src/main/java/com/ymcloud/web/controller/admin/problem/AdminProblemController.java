@@ -54,7 +54,7 @@ public class AdminProblemController {
      * @param problemId 已有业务主键，新建时为空
      * @return 十进制文件主键
      */
-    @PreAuthorize("@ss.hasAnyPermi('problem:problem:add', 'problem:problem:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping("/image")
     public Result<Long> uploadProblemImage(@RequestParam("file") MultipartFile file,
                                              @RequestParam(value = "problemId", required = false) Long problemId) {
@@ -72,7 +72,7 @@ public class AdminProblemController {
      * @param request SPJ 语言和源码
      * @return 编译结果
      */
-    @PreAuthorize("@ss.hasAnyPermi('problem:problem:add', 'problem:problem:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping("/spj/compile")
     public Result<SpjCompileVO> compileSpj(@Validated @RequestBody SpjCompileDTO request) {
         log.info("请求编译 SPJ: language={}", request.getLanguage());
@@ -84,7 +84,7 @@ public class AdminProblemController {
      * @param pageQuery 查询条件
      * @return 题目列表
      */
-    @PreAuthorize("@ss.hasPermi('problem:problem:list')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @GetMapping("/list")
     public Result<PageVO<Problem>> queryList(@Validated AdminProblemPageQuery pageQuery) {
         log.info("查询题目列表:{}", pageQuery);
@@ -97,7 +97,7 @@ public class AdminProblemController {
      * @param id 题目ID
      * @return 题目信息
      */
-    @PreAuthorize("@ss.hasPermi('problem:problem:query')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @GetMapping("/{id}")
     public Result<ProblemVO> getProblemById(@PathVariable("id") Long id) {
         log.info("根据ID查询题目:{}", id);
@@ -110,7 +110,7 @@ public class AdminProblemController {
      * @param problemDTO 题目信息，展示 ID 为1～15位字母、数字或下划线
      * @return 新增题目的展示 ID
      */
-    @PreAuthorize("@ss.hasPermi('problem:problem:add')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping
     public Result<String> addProblem(@RequestBody @Validated(ProblemDTO.Create.class) ProblemDTO problemDTO) {
         log.info("新增题目，展示ID：{}", problemDTO.getProblemId());
@@ -124,7 +124,7 @@ public class AdminProblemController {
      * @param problemDTO 题目信息
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('problem:problem:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PutMapping("/{id}")
     public Result<Void> updateProblem(@PathVariable("id") Long id, @Validated @RequestBody ProblemDTO problemDTO) {
         log.info("修改题目，题目ID：{}", id);
@@ -137,7 +137,7 @@ public class AdminProblemController {
      * @param ids 题目ID列表
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('problem:problem:remove')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @DeleteMapping("/{ids}")
     public Result<Void> deleteProblemById(@PathVariable("ids") List<Long> ids) {
         log.info("根据ID删除题目:{}", ids);
@@ -151,7 +151,7 @@ public class AdminProblemController {
      * @param visibility 可见性：1=公开，2=私有
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('problem:problem:publish')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PutMapping("/{id}/visibility")
     public Result<Void> updateProblemVisibility(@PathVariable("id") Long id, @RequestParam("visibility") Integer visibility) {
         log.info("修改题目可见性: id={}, visibility={}", id, visibility);
@@ -164,7 +164,7 @@ public class AdminProblemController {
      * @param problemId 题目ID
      * @return 测试样例文件列表
      */
-    @PreAuthorize("@ss.hasPermi('problem:testcase:query')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @GetMapping("/{problemId}/testcases")
     public Result<ProblemCaseListVO> getTestCaseFiles(@PathVariable("problemId") Long problemId) {
         return Result.ok(problemCases.list(problemId));
@@ -177,7 +177,7 @@ public class AdminProblemController {
      * @param file 成对的输入和输出文件
      * @return 发布成功的清单版本
      */
-    @PreAuthorize("@ss.hasPermi('problem:testcase:add')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping("/{problemId}/testcases/upload")
     public Result<Long> uploadTestCaseFile(@PathVariable("problemId") Long problemId,
                                            @RequestParam(value = "version", required = false) Long version,
@@ -192,7 +192,7 @@ public class AdminProblemController {
      * @param fileId 清单中的文件主键
      * @return 文件资源
      */
-    @PreAuthorize("@ss.hasPermi('problem:testcase:query')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @GetMapping("/{problemId}/testcases/download")
     public ResponseEntity<Resource> downloadTestCaseFile(@PathVariable("problemId") Long problemId,
                                                          @RequestParam("fileId") Long fileId) {
@@ -209,7 +209,7 @@ public class AdminProblemController {
      * @param names 测试点名称列表
      * @return 发布成功的清单版本
      */
-    @PreAuthorize("@ss.hasPermi('problem:testcase:remove')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @DeleteMapping("/{problemId}/testcases")
     public Result<Long> deleteTestCaseFiles(@PathVariable("problemId") Long problemId,
                                             @RequestParam("version") Long version,

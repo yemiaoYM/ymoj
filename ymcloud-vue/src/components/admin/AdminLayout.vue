@@ -36,11 +36,14 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { PROBLEM_ROLES } from '@/constants/role';
+import { useUserStore } from '@/stores/user';
 import { useAppStore } from '@/stores/app';
 import { usePermissionStore } from '@/stores/permission';
 
 const AdminHeader = defineAsyncComponent(() => import('./AdminHeader.vue'));
 const AdminAside = defineAsyncComponent(() => import('./AdminAside.vue'));
+const userStore = useUserStore();
 const appStore = useAppStore();
 const permissionStore = usePermissionStore();
 const route = useRoute();
@@ -68,13 +71,15 @@ function onViewportChange(event: MediaQueryListEvent) {
 
 watch(() => route.fullPath, onCloseMenu);
 watch(
-  () => [permissionStore.isRoutesLoaded, route.path] as const,
-  ([routesLoaded, currentPath]) => {
-    if (routesLoaded && router.resolve(currentPath).name === undefined) {
-      router.replace('/404');
+  () => permissionStore.isRoutesLoaded,
+  loaded => {
+    if (!loaded) {
+      permissionStore.generateSidebarRouters();
+      if (!router.resolve(route.fullPath).name || !userStore.hasAnyRole(PROBLEM_ROLES)) {
+        router.replace('/403');
+      }
     }
-  },
-  { immediate: true }
+  }
 );
 onMounted(() => media.addEventListener('change', onViewportChange));
 onBeforeUnmount(() => media.removeEventListener('change', onViewportChange));

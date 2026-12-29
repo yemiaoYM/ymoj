@@ -56,7 +56,7 @@ public class StorageConfigVO {
     private String status;
 
     /**
-     * 是否被已有文件引用
+     * 详情中标识配置是否被已有文件引用
      */
     private Boolean referenced;
 
@@ -65,8 +65,4 @@ public class StorageConfigVO {
      */
     private Boolean credentialConfigured;
 
-    /**
-     * 当前配置是否满足删除条件
-     */
-    private Boolean canDelete;
 }

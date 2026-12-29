@@ -11,8 +11,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 /**
- * @PackageName: com.ymcloud.core.security.utils
- * @ClassName: SecurityUtils
  * @Author: Yemiao
  * @CreateTime: 2025-07-26  00:25
  * @Description: 安全服务工具类
@@ -77,29 +75,17 @@ public class SecurityUtils {
      * @return 是否具有全站题目和比赛管理身份
      */
     public static Boolean isAdmin() {
-        LoginUser loginUser = getLoginUser();
-        return isSuperAdmin(loginUser.getUser().getId()) || loginUser.getRoles().contains(RoleType.ADMIN.getCode());
-    }
-
-    /**
-     * 判断是否为超级管理员
-     */
-    public static Boolean isSuperAdmin(Long userId) {
-        return Long.valueOf(1L).equals(userId);
+        RoleType role = getUser().getRole();
+        return role == RoleType.ROOT || role == RoleType.ADMIN;
     }
 
     /**
      * 判断认证用户是否为可用的超级管理员
-     * @param authentication 认证信息
      * @return 是否为超级管理员
      */
-    public static boolean isSuperAdmin(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof LoginUser loginUser)) {
-            return false;
-        }
-        User user = loginUser.getUser();
-        return user != null && isSuperAdmin(user.getId()) && user.getStatus() == UserStatus.OK;
+    public static boolean isSuperAdmin() {
+        User user = getUser();
+        return user != null && user.getRole() == RoleType.ROOT && user.getStatus() == UserStatus.OK;
     }
 
     /**

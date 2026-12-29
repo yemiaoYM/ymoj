@@ -26,8 +26,7 @@
               </el-tag>
             </x-flex>
             <el-button
-              v-if="contestData.canClone"
-              v-permission="['contest:contest:add']"
+              v-hasRole="CONTEST_ROLES"
               class="contest-clone-button"
               type="primary"
               plain
@@ -217,6 +216,8 @@
 </template>
 
 <script setup lang="ts">
+import { useUserStore } from '@/stores/user';
+import { CONTEST_ROLES } from '@/constants/role';
 import { ORIGINAL_CONTEST_SOURCE } from '@/constants/contest';
 //import
 import { onMounted, ref, watch, defineAsyncComponent } from "vue";
@@ -239,6 +240,7 @@ const MarkdownPreview = defineAsyncComponent(
 );
 
 //data
+const userStore = useUserStore();
 const router = useRouter();
 const route = useRoute();
 const isLoading = ref<boolean>(true);
@@ -283,7 +285,7 @@ const initContestInfo = (contestID: number) => {
         routeName.value = "ContestDetail";
         contestMenuDisabled.value = true;
       }
-      if (contestData.value.status === "未开始" && !contestData.value.canManage) {
+      if (contestData.value.status === "未开始" && !userStore.hasAnyRole(CONTEST_ROLES)) {
         ElMessage.warning("比赛还未开始");
         routeName.value = "ContestDetail";
         contestMenuDisabled.value = true;

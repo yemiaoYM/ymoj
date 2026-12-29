@@ -37,7 +37,7 @@ public class AdminStorageConfigController {
      * @param query 配置筛选与分页参数
      * @return 可管理的存储配置分页
      */
-    @PreAuthorize("@ss.hasPermi('file:storage:list')")
+    @PreAuthorize("hasRole('ROOT')")
     @GetMapping("/list")
     public Result<PageVO<StorageConfigVO>> list(@Validated StorageConfigPageQuery query) {
         return Result.ok(configs.queryPageList(query));
@@ -48,7 +48,7 @@ public class AdminStorageConfigController {
      * @param id 配置主键
      * @return 不含访问凭据的配置详情
      */
-    @PreAuthorize("@ss.hasPermi('file:storage:list')")
+    @PreAuthorize("hasRole('ROOT')")
     @GetMapping("/{id}")
     public Result<StorageConfigVO> getInfo(@PathVariable("id") Long id) {
         return Result.ok(configs.queryById(id));
@@ -59,7 +59,7 @@ public class AdminStorageConfigController {
      * @param dto 配置参数，包含不能写入日志的凭据
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('file:storage:add')")
+    @PreAuthorize("hasRole('ROOT')")
     @PostMapping
     public Result<Void> create(@Validated @RequestBody StorageConfigDTO dto) {
         configs.insert(dto);
@@ -71,7 +71,7 @@ public class AdminStorageConfigController {
      * @param dto 配置参数，空凭据按服务规则保留旧值
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('file:storage:edit')")
+    @PreAuthorize("hasRole('ROOT')")
     @PutMapping
     public Result<Void> update(@Validated @RequestBody StorageConfigDTO dto) {
         configs.update(dto);
@@ -83,7 +83,7 @@ public class AdminStorageConfigController {
      * @param ids 配置主键集合
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('file:storage:remove')")
+    @PreAuthorize("hasRole('ROOT')")
     @DeleteMapping("/{ids}")
     public Result<Void> delete(@PathVariable("ids") List<Long> ids) {
         configs.deleteByIds(ids);
@@ -95,7 +95,7 @@ public class AdminStorageConfigController {
      * @param dto 含目标配置主键的请求
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('file:storage:activate')")
+    @PreAuthorize("hasRole('ROOT')")
     @PutMapping("/changeStatus")
     public Result<Void> changeStatus(@RequestBody StorageConfigDTO dto) {
         configs.changeStatus(dto.getId());

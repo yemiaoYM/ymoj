@@ -1,3 +1,4 @@
+import type { RoleType } from '@/constants/role';
 import request from '@/api/request';
 import type { ApiResult, PageVO } from '@/types';
 import type {
@@ -214,5 +215,16 @@ export function uploadAvatar(file: Blob) {
     method: 'POST',
     data,
     timeout: 120000,
+  });
+}
+
+/**
+ * 设置用户的固定角色
+ */
+export function updateUserRole(id: number, role: RoleType) {
+  return request<ApiResult<void>>({
+    url: `/admin/user/${id}/role`,
+    method: 'PUT',
+    data: { role },
   });
 }

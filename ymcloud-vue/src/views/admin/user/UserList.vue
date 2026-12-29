@@ -11,6 +11,11 @@
             <el-form-item label="邮箱" prop="email">
               <el-input v-model="queryParams.email" placeholder="请输入邮箱" clearable />
             </el-form-item>
+            <el-form-item label="角色" prop="role">
+              <el-select v-model="queryParams.role" clearable placeholder="全部角色" style="width: 140px;">
+                <el-option v-for="(label, role) in ROLE_LABELS" :key="role" :label="label" :value="role" />
+              </el-select>
+            </el-form-item>
             <el-form-item label="状态" prop="status">
               <el-select v-model="queryParams.status" placeholder="请选择状态" clearable style="width: 120px;">
                 <el-option label="正常" :value="1" />
@@ -26,7 +31,6 @@
         <!-- 操作区域 -->
         <x-flex :size="10" align="center" style="padding-bottom: 15px;">
           <el-button
-            v-permission="['user:user:add']"
             plain
             type="primary"
             :icon="Plus"
@@ -35,7 +39,6 @@
             新增
           </el-button>
           <el-button
-            v-permission="['user:user:query', 'user:user:edit']"
             plain
             type="success"
             :icon="Edit"
@@ -45,7 +48,6 @@
             修改
           </el-button>
           <el-button
-            v-permission="['user:user:remove']"
             plain
             type="danger"
             :icon="Delete"
@@ -66,12 +68,14 @@
           </el-table-column>
           <el-table-column label="用户名" prop="username" min-width="120" show-overflow-tooltip align="center" />
           <el-table-column label="邮箱" prop="email" min-width="180" show-overflow-tooltip align="center" />
+          <el-table-column label="角色" width="120" align="center">
+            <template #default="{ row }">{{ ROLE_LABELS[(row as User).role] }}</template>
+          </el-table-column>
           <el-table-column label="学校" prop="school" min-width="150" show-overflow-tooltip align="center" />
           <el-table-column label="状态" width="100" align="center">
             <template #default="scope">
               <AsyncSwitch
                 v-model="scope.row.status"
-                :disabled="scope.row.id === 1 || !userStore.hasEveryPermission(['user:user:edit'])"
                 active-value="正常"
                 inactive-value="停用"
                 :before-change="() => handleStatusChange(scope.row)"
@@ -81,9 +85,8 @@
           <el-table-column label="创建时间" prop="createdTime" width="160" align="center" />
           <el-table-column label="操作" min-width="200" align="center">
             <template #default="scope">
-              <x-flex :size="0" justify="center" v-if="scope.row.id !== 1">
+              <x-flex :size="0" justify="center">
                 <el-button
-                  v-permission="['user:user:query', 'user:user:edit']"
                   class="operation-button"
                   type="success"
                   size="small"
@@ -94,7 +97,6 @@
                   修改
                 </el-button>
                 <el-button
-                  v-permission="['user:user:edit']"
                   class="operation-button"
                   type="primary"
                   size="small"
@@ -105,19 +107,18 @@
                   重置密码
                 </el-button>
                 <el-button
-                  v-if="userStore.isSuperAdmin"
-                  v-permission="['user:user:role']"
+
+                  v-hasRole="['ROOT']"
                   class="operation-button"
                   type="primary"
                   size="small"
                   text
                   :icon="Setting"
-                  @click="handleAssignRoles(scope.row)"
+                  @click="handleAssignRole(scope.row)"
                 >
                   分配角色
                 </el-button>
                 <el-button
-                  v-permission="['user:user:remove']"
                   class="operation-button"
                   type="danger"
                   size="small"
@@ -208,7 +209,6 @@
         <x-flex justify="end" :size="12">
           <el-button :disabled="buttonLoading" @click="closeDialog">取消</el-button>
           <el-button
-            v-permission="userForm.id === null ? ['user:user:add'] : ['user:user:edit']"
             type="primary"
             @click="handleSubmit"
             :loading="buttonLoading"
@@ -228,29 +228,21 @@
       destroy-on-close
       append-to-body
     >
-      <el-form v-loading="roleLoading" label-width="80px" :disabled="buttonLoading || !roleLoaded">
+      <el-form label-width="80px" :disabled="buttonLoading">
         <el-form-item label="用户角色">
-          <el-select v-model="selectedRoleIds" multiple filterable clearable placeholder="请选择角色" style="width: 100%">
-            <el-option
-              v-for="role in roleOptions"
-              :key="role.id"
-              :label="`${role.name} (${role.code})${role.status === 0 ? '（已停用）' : ''}`"
-              :value="role.id"
-              :disabled="isRoleOptionDisabled(role)"
-            />
+          <el-select v-model="selectedRole" placeholder="请选择角色" style="width: 100%">
+            <el-option v-for="(label, role) in ROLE_LABELS" :key="role" :label="label" :value="role" />
           </el-select>
         </el-form-item>
-        <el-text type="info">角色权限将在用户下一次请求时生效。清空角色后，该用户将失去对应权限。</el-text>
+        <el-text type="info">角色权限将在用户下一次请求时生效。</el-text>
       </el-form>
       <template #footer>
         <el-button :disabled="buttonLoading" @click="roleDialogVisible = false">取消</el-button>
         <el-button
-          v-if="userStore.isSuperAdmin"
-          v-permission="['user:user:role']"
+          v-hasRole="['ROOT']"
           type="primary"
           :loading="buttonLoading"
-          :disabled="!roleLoaded"
-          @click="handleSaveRoles"
+          @click="handleSaveRole"
         >
           保存
         </el-button>
@@ -272,8 +264,7 @@ import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus';
 import { Search, Refresh, Plus, Edit, Delete, Setting } from '@element-plus/icons-vue';
 import { useUserStore } from '@/stores/user';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
-import { getUserRoleOptions, getUserRoleIds, updateUserRoles } from '@/api/system/rbac';
-import type { RoleVO } from '@/types/system/rbac';
+import { PLATFORM_ROLES, ROLE_LABELS, type RoleType } from '@/constants/role';
 import type { User, UserDTO } from '@/types/user';
 import {
   getUserTableList,
@@ -283,6 +274,7 @@ import {
   resetUserPassword,
   addUser,
   updateUser,
+  updateUserRole,
 } from '@/api/user';
 import { copyProperties } from '@/utils/common';
 
@@ -293,11 +285,8 @@ const Avatar = defineAsyncComponent(() => import('@/components/common/Avatar.vue
 const userStore = useUserStore();
 const { pending: buttonLoading, beforeChange: runAction } = useAsyncChange();
 const roleDialogVisible = ref(false);
-const roleLoading = ref(false);
-const roleLoaded = ref(false);
 const roleUser = ref<User | null>(null);
-const roleOptions = ref<RoleVO[]>([]);
-const selectedRoleIds = ref<number[]>([]);
+const selectedRole = ref<RoleType>('USER');
 const queryFormRef = ref<FormInstance>();
 const userFormRef = ref<FormInstance>();
 const userList = ref<User[]>([] as User[]);
@@ -309,6 +298,7 @@ const queryParams = ref({
   username: null,
   email: null,
   status: null,
+  role: null as RoleType | null,
   pageNo: 1,
   pageSize: 15,
 });
@@ -362,39 +352,25 @@ onMounted(() => {
 });
 
 //methods
-//已分配的停用角色允许移除，移除后不可重新选择
-const isRoleOptionDisabled = (role: RoleVO) => {
-  return role.status === 0 && !selectedRoleIds.value.includes(role.id);
-};
-
 //分配用户角色
-const handleAssignRoles = async (row: User) => {
+const handleAssignRole = (row: User) => {
   roleUser.value = row;
-  roleLoaded.value = false;
-  roleLoading.value = true;
-  selectedRoleIds.value = [];
+  selectedRole.value = row.role;
   roleDialogVisible.value = true;
-  try {
-    const [options, selected] = await Promise.all([getUserRoleOptions(row.id), getUserRoleIds(row.id)]);
-    if (roleUser.value?.id !== row.id) {
-      return;
-    }
-    roleOptions.value = options.data.data;
-    selectedRoleIds.value = selected.data.data;
-    roleLoaded.value = true;
-  } catch (e) {
-    console.error(e);
-  } finally {
-    roleLoading.value = false;
-  }
 };
 
 //保存用户角色
-const handleSaveRoles = () => runAction(async () => {
-  if (!roleLoaded.value || !roleUser.value) {
+const handleSaveRole = () => runAction(async () => {
+  if (!roleUser.value) {
     return;
   }
-  await updateUserRoles(roleUser.value.id, [...selectedRoleIds.value]);
+  await updateUserRole(roleUser.value.id, selectedRole.value);
+  if (roleUser.value.id === userStore.user?.id) {
+    await userStore.getUserInfo(true);
+  }
+  if (userStore.hasAnyRole(PLATFORM_ROLES)) {
+    await getList();
+  }
   ElMessage.success('分配角色成功');
   roleDialogVisible.value = false;
 });

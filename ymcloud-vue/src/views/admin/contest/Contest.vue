@@ -35,7 +35,7 @@
                 :src="contest.image || (theme.isDark ? defaultContestDark : defaultContest)"
               />
               <x-flex vertical :size="8">
-                <x-flex v-if="canEdit" align="center">
+                <x-flex align="center">
                   <ImageCropUpload
                     :key="`cover-${mode}-${contestId}`"
                     :disabled="saving || uploading"
@@ -141,7 +141,6 @@
       </x-flex>
       <template #footer>
         <el-button
-          v-permission="mode === 'edit' ? ['contest:contest:edit'] : ['contest:contest:add']"
           size="large"
           type="primary"
           :loading="saving"
@@ -164,7 +163,7 @@
 import { referencedImageIds } from '@/hooks/useFileImages';
 import { CONTEST_VISIBILITY, CONTEST_MODE } from '@/constants/contest';
 //import
-import { computed, ref, defineAsyncComponent, watch, nextTick, onBeforeUnmount } from "vue";
+import { ref, defineAsyncComponent, watch, nextTick, onBeforeUnmount } from "vue";
 import { ElMessage } from "element-plus";
 import type { FormInstance, FormRules } from "element-plus";
 import { isDraftRecord, useLocalDraft } from "@/hooks/useLocalDraft";
@@ -175,7 +174,6 @@ import defaultContest from '@/assets/image/defaultContest.jpg';
 import defaultContestDark from '@/assets/image/defaultContest-dark.webp';
 import type { ContestDTO } from '@/types/contest';
 import { uploadContestImage, addAdminContest, updateAdminContest, getAdminContestById } from '@/api/contest';
-import { useUserStore } from '@/stores/user';
 import { useThemeStore } from '@/stores/theme';
 
 //异步导入markdown
@@ -190,11 +188,7 @@ const loading = ref(false);
 const { pending: saving, beforeChange: saveContest } = useAsyncChange();
 const uploading = ref(false);
 const pendingUpload = ref<Blob | null>(null);
-const userStore = useUserStore();
 const theme = useThemeStore();
-const canEdit = computed(() => userStore.hasEveryPermission([
-  mode.value === 'edit' ? 'contest:contest:edit' : 'contest:contest:add',
-]));
 const loadFailed = ref(false);
 const structureLocked = ref(false);
 const formRef = ref<FormInstance>();
@@ -326,7 +320,7 @@ function handleDiscardDraft() {
 }
 
 async function onUploadImage(blob: Blob) {
-  if (!canEdit.value || saving.value || uploading.value) return;
+  if (saving.value || uploading.value) return;
   const current = revision;
   uploading.value = true;
   try {

@@ -96,7 +96,7 @@
             </el-table-column>
             <el-table-column prop="status" label="状态" min-width="180">
               <template #default="{ row }">
-                <SubmissionStatus :submission="row" @changed="pushRouter({ pageNo })" />
+                <SubmissionStatus :submission="row" :is-contest="isContest" @changed="pushRouter({ pageNo })" />
               </template>
             </el-table-column>
             <el-table-column prop="score" label="分数">

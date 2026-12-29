@@ -2,10 +2,8 @@ package com.ymcloud.web.service.file.impl;
 
 import cn.hutool.core.io.FileUtil;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
-import com.ymcloud.common.constant.CacheConstants;
 import com.ymcloud.common.constant.HttpStatus;
 import com.ymcloud.common.exception.file.FileException;
-import com.ymcloud.common.utils.SpringUtils;
 import com.ymcloud.core.storage.client.StorageClient;
 import com.ymcloud.core.storage.factory.StorageFactory;
 import com.ymcloud.core.storage.model.Options;
@@ -14,11 +12,11 @@ import com.ymcloud.core.web.dao.FileEntityService;
 import com.ymcloud.pojo.bo.FileUploadBO;
 import com.ymcloud.pojo.entity.FileInfo;
 import com.ymcloud.pojo.enums.FileBizType;
+import com.ymcloud.web.service.admin.FileAccessPolicy;
 import com.ymcloud.web.service.file.FileService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
@@ -48,12 +46,14 @@ public class FileServiceImpl implements FileService {
     @Autowired
     private StorageFactory storageFactory;
 
+    @Autowired
+    private FileAccessPolicy access;
+
     /**
      * 根据id获取文件
      * @param fileId 文件主键
      * @return 已存在的文件元数据
      */
-    @Cacheable(cacheNames = CacheConstants.FILE_KEY, key = "#fileId")
     @Override
     public FileInfo getById(Long fileId) {
         FileInfo file = fileEntityService.getById(fileId);
@@ -64,13 +64,15 @@ public class FileServiceImpl implements FileService {
     }
 
     /**
-     * 打开文件
+     * 读取当前用户可见的文件
      * @param fileId 文件主键
-     * @return 文件内容及响应头
+     * @param contestId 可选的比赛访问上下文
+     * @return 授权文件及响应头
      */
     @Override
-    public ResponseEntity<Resource> open(Long fileId) {
-        FileInfo file = readableFile(fileId);
+    public ResponseEntity<Resource> open(Long fileId, Long contestId) {
+        FileInfo file = getById(fileId);
+        access.requireRead(file, contestId);
         InputStream open = storageFactory.instance(file.getService()).open(file.getFileName());
         //是否加缓存
         CacheControl cacheControl = file.getBizType() == FileBizType.GENERAL
@@ -86,13 +88,15 @@ public class FileServiceImpl implements FileService {
     }
 
     /**
-     * 下载文件
+     * 下载当前用户可见的文件
      * @param fileId 文件主键
-     * @return 文件内容及响应头
+     * @param contestId 可选的比赛访问上下文
+     * @return 授权文件及响应头
      */
     @Override
-    public ResponseEntity<Resource> download(Long fileId) {
-        FileInfo file = readableFile(fileId);
+    public ResponseEntity<Resource> download(Long fileId, Long contestId) {
+        FileInfo file = getById(fileId);
+        access.requireRead(file, contestId);
         InputStream open = storageFactory.instance(file.getService())
                 .open(file.getFileName());
 
@@ -110,28 +114,13 @@ public class FileServiceImpl implements FileService {
     }
 
     /**
-     * 读取通用文件接口可处理的元数据，隐藏判题专用文件。
-     * @param fileId 文件主键
-     * @return 可继续执行普通文件访问流程的记录
-     */
-    private FileInfo readableFile(Long fileId) {
-        FileInfo file = SpringUtils.getAopProxy(this).getById(fileId);
-        if (file.getBizType() == FileBizType.TEST_DATA) {
-            throw new FileException("文件不存在", HttpStatus.NOT_FOUND);
-        }
-        return file;
-    }
-
-    /**
      * 文件管理主动删除普通文件，数据库提交后删除固定位置的对象
      * @param fileIds 待删除文件 ID，业务授权及引用检查由调用方完成
      */
     @Override
     public void delete(List<Long> fileIds) {
         List<FileInfo> files = fileEntityService.listByIds(fileIds);
-        if (files.stream().anyMatch(file -> file.getBizType() == FileBizType.TEST_DATA)) {
-            throw new FileException("测试文件由题目测试清单管理", HttpStatus.CONFLICT);
-        }
+        files.forEach(access::requireDelete);
         for (FileInfo file : files) {
             storageFactory.instance(file.getService()).delete(file.getFileName());
         }

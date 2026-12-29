@@ -41,7 +41,7 @@ public class AdminCarouselController {
      * @return 轮播图列表
      */
     @PostMapping("/image")
-    @PreAuthorize("@ss.hasPermi('system:setting:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     public Result<List<String>> uploadCarousel(@RequestParam("file") MultipartFile file) {
         log.info("上传轮播图");
         return Result.ok(carouselSettingService.uploadCarousel(file));
@@ -54,7 +54,7 @@ public class AdminCarouselController {
      */
     @CacheEvict(cacheNames = CacheConstants.CACHE_NAME, key = "'" + CacheConstants.HOME_CAROUSEL_KEY + "'")
     @PutMapping
-    @PreAuthorize("@ss.hasPermi('system:setting:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     public Result<Void> save(@Validated @RequestBody CarouselSettingDTO dto) {
         log.info("保存轮播图");
         carouselSettingService.save(dto);

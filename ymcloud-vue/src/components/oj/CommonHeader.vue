@@ -113,7 +113,7 @@
               <el-dropdown-menu>
                 <el-dropdown-item @click="toUserHome">我的首页</el-dropdown-item>
                 <el-dropdown-item @click="toSetting">我的设置</el-dropdown-item>
-                <el-dropdown-item v-if="userStore.hasEveryPermission(['admin:access'])" @click="toAdmin">后端管理</el-dropdown-item>
+                <el-dropdown-item v-if="userStore.hasAnyRole(PROBLEM_ROLES)" @click="toAdmin">后端管理</el-dropdown-item>
                 <el-dropdown-item divided :disabled="loggingOut" @click="LoginOut">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -125,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+import { PROBLEM_ROLES } from '@/constants/role';
 import ThemeSelect from '@/components/common/ThemeSelect.vue';
 import { ref, computed, watch, onMounted, onBeforeUnmount, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

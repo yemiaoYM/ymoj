@@ -7,6 +7,7 @@ import com.ymcloud.pojo.bo.ProblemAccessScope;
 import com.ymcloud.pojo.entity.Judge;
 import com.ymcloud.pojo.query.oj.SubmissionPageQuery;
 import com.ymcloud.pojo.vo.oj.ProblemCountVO;
+import com.ymcloud.pojo.vo.oj.SubmissionTableVO;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,7 +44,7 @@ public interface JudgeEntityService extends IService<Judge> {
      * @param scope 服务端生成的题目访问范围
      * @return 授权的提交分页
      */
-    Page<Judge> pagePublicSubmissions(Page<Judge> page, SubmissionPageQuery query, ProblemAccessScope scope);
+    Page<SubmissionTableVO> pagePublicSubmissions(Page<SubmissionTableVO> page, SubmissionPageQuery query, ProblemAccessScope scope);
 
     /**
      * 仅查询管理范围内的提交时间与状态供后台统计

@@ -15,7 +15,6 @@
         <x-flex :size="10" align="center" style="padding-bottom: 15px;">
           <input ref="filePicker" type="file" multiple hidden accept=".in,.out" @change="uploadSelection" />
           <el-button
-            v-permission="['problem:testcase:add']"
             type="primary"
             :icon="Upload"
             :loading="uploading"
@@ -25,7 +24,6 @@
             上传测试用例
           </el-button>
           <el-button
-            v-permission="['problem:testcase:remove']"
             type="danger"
             :icon="Delete"
             :disabled="multiple || !loaded || loading || uploading"
@@ -105,7 +103,6 @@
                 查看
               </el-button>
               <el-button
-                v-permission="['problem:testcase:remove']"
                 type="danger"
                 :icon="Delete"
                 :disabled="loading || uploading || !loaded"

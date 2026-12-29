@@ -6,7 +6,6 @@ import com.ymcloud.common.constant.HttpStatus;
 import com.ymcloud.common.exception.file.FileException;
 import com.ymcloud.core.web.dao.FileEntityService;
 import com.ymcloud.core.web.mapper.FileMapper;
-import com.ymcloud.pojo.bo.FileAccessScope;
 import com.ymcloud.pojo.entity.FileInfo;
 import com.ymcloud.pojo.enums.FileBizType;
 import com.ymcloud.pojo.query.admin.AdminFilePageQuery;
@@ -28,12 +27,11 @@ public class FileEntityServiceImpl extends ServiceImpl<FileMapper, FileInfo>
      * 在分页和总数查询前过滤文件功能权限及资源归属
      * @param page 分页参数
      * @param query 文件筛选条件
-     * @param scope 服务端计算的功能及资源权限
      * @return 已授权文件分页
      */
     @Override
-    public Page<FileInfo> pageAuthorized(Page<FileInfo> page, AdminFilePageQuery query, FileAccessScope scope) {
-        return baseMapper.pageAuthorized(page, query, scope);
+    public Page<FileInfo> pageAuthorized(Page<FileInfo> page, AdminFilePageQuery query) {
+        return baseMapper.pageAuthorized(page, query);
     }
 
     /**

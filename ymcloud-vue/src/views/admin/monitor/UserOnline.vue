@@ -28,7 +28,7 @@
         <el-table-column label="操作" align="center">
           <template #default="scope">
             <el-button
-              v-permission="['monitor:online:forceLogout']"
+              v-hasRole="['ROOT']"
               type="primary"
               size="small"
               text

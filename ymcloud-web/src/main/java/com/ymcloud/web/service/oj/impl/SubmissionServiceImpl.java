@@ -42,22 +42,16 @@ public class SubmissionServiceImpl implements SubmissionService {
     private JudgeCaseEntityService judgeCaseEntityService;
 
     /**
-     * 获取公共评测结果列表 分页查询
-     * @param query 查询实体
-     * @return 评测结果列表
+     * 分页查询当前用户可见的公共评测记录
+     * @param query 提交筛选条件及分页参数
+     * @return 提交记录、总记录数及总页数
      */
     @Override
     public PageVO<SubmissionTableVO> getPublicSubmissionList(SubmissionPageQuery query) {
-        Page<Judge> page = new Page<>(query.getPageNo(), query.getPageSize());
+        Page<SubmissionTableVO> page = new Page<>(query.getPageNo(), query.getPageSize());
         ProblemAccessScope scope = resourceAccess.problemScope();
-        Page<Judge> judgePage = judgeEntityService.pagePublicSubmissions(page, query, scope);
-        //返回vo实体
-        return PageVO.of(judgePage, judge->{
-            SubmissionTableVO vo= BeanUtil.copyProperties(judge,SubmissionTableVO.class);
-            vo.setSubmissionId(judge.getId());
-            vo.setCanRejudge(scope.isAdministrator());
-            return vo;
-        });
+        Page<SubmissionTableVO> submissionPage = judgeEntityService.pagePublicSubmissions(page, query, scope);
+        return PageVO.of(submissionPage, SubmissionTableVO.class);
     }
 
     /**

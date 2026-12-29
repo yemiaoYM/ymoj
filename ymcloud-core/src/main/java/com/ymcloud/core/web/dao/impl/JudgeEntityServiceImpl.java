@@ -9,6 +9,7 @@ import com.ymcloud.pojo.bo.ProblemAccessScope;
 import com.ymcloud.pojo.entity.Judge;
 import com.ymcloud.pojo.query.oj.SubmissionPageQuery;
 import com.ymcloud.pojo.vo.oj.ProblemCountVO;
+import com.ymcloud.pojo.vo.oj.SubmissionTableVO;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -54,7 +55,7 @@ public class JudgeEntityServiceImpl extends ServiceImpl<JudgeMapper, Judge> impl
      * @return 授权的提交分页
      */
     @Override
-    public Page<Judge> pagePublicSubmissions(Page<Judge> page, SubmissionPageQuery query, ProblemAccessScope scope) {
+    public Page<SubmissionTableVO> pagePublicSubmissions(Page<SubmissionTableVO> page, SubmissionPageQuery query, ProblemAccessScope scope) {
         return baseMapper.pagePublicSubmissions(page, query, scope);
     }
 

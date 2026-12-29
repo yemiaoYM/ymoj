@@ -27,7 +27,7 @@ public class AdminSystemSettingController {
      * 查询系统配置
      * @return 系统配置
      */
-    @PreAuthorize("@ss.hasPermi('system:setting:list')")
+    @PreAuthorize("hasRole('ROOT')")
     @GetMapping
     public Result<SystemSettingVO> getSystemSetting() {
         log.info("查询系统配置");
@@ -39,7 +39,7 @@ public class AdminSystemSettingController {
      * @param systemSettingDTO 系统配置
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('system:setting:edit')")
+    @PreAuthorize("hasRole('ROOT')")
     @PutMapping
     public Result<Void> updateSystemSetting(@Validated @RequestBody SystemSettingDTO systemSettingDTO) {
         log.info("修改系统配置");

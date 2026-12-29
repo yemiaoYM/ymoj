@@ -46,7 +46,6 @@
         <!-- 操作区域 -->
         <x-flex :size="10" align="center" style="padding-bottom: 15px">
           <el-button
-            v-permission="['announcement:announcement:add']"
             plain
             type="primary"
             :icon="Plus"
@@ -55,7 +54,6 @@
             新增
           </el-button>
           <el-button
-            v-permission="['announcement:announcement:query', 'announcement:announcement:edit']"
             plain
             type="success"
             :icon="Edit"
@@ -64,7 +62,6 @@
             >修改</el-button
           >
           <el-button
-            v-permission="['announcement:announcement:remove']"
             plain
             type="danger"
             :icon="Delete"
@@ -97,7 +94,6 @@
           <el-table-column label="置顶" width="80" align="center">
             <template #default="scope">
               <AsyncSwitch
-                :disabled="!userStore.hasEveryPermission(['announcement:announcement:edit'])"
                 v-model="scope.row.pinned"
                 :before-change="() => handleAnnouncementChange(scope.row, 'pinned')"
               />
@@ -106,7 +102,6 @@
           <el-table-column label="状态" width="80" align="center">
             <template #default="scope">
               <AsyncSwitch
-                :disabled="!userStore.hasEveryPermission(['announcement:announcement:edit'])"
                 v-model="scope.row.status"
                 :before-change="() => handleAnnouncementChange(scope.row, 'status')"
               />
@@ -142,7 +137,6 @@
             <template #default="scope">
               <x-flex :size="0" justify="center">
                 <el-button
-                  v-permission="['announcement:announcement:query', 'announcement:announcement:edit']"
                   class="operation-button"
                   type="primary"
                   size="small"
@@ -153,7 +147,6 @@
                   编辑
                 </el-button>
                 <el-button
-                  v-permission="['announcement:announcement:remove']"
                   class="operation-button"
                   type="danger"
                   size="small"
@@ -217,7 +210,6 @@
         </el-form-item>
         <el-form-item label="置顶状态" prop="pinned">
           <el-switch
-            :disabled="!userStore.hasEveryPermission([currentAnnouncementId === null ? 'announcement:announcement:add' : 'announcement:announcement:edit'])"
             v-model="announcementForm.pinned"
             active-text="置顶"
             inactive-text="不置顶"
@@ -225,7 +217,6 @@
         </el-form-item>
         <el-form-item label="显示状态" prop="status">
           <el-switch
-            :disabled="!userStore.hasEveryPermission([currentAnnouncementId === null ? 'announcement:announcement:add' : 'announcement:announcement:edit'])"
             v-model="announcementForm.status"
             active-text="显示"
             inactive-text="隐藏"
@@ -249,7 +240,6 @@
         <span class="dialog-footer">
           <el-button :disabled="buttonLoading" @click="handleClose">取消</el-button>
           <el-button
-            v-permission="currentAnnouncementId === null ? ['announcement:announcement:add'] : ['announcement:announcement:edit']"
             type="primary"
             @click="submitForm"
             :loading="buttonLoading"
@@ -272,7 +262,6 @@ import { useLoading } from '@/hooks/async/useLoading';
 import { referencedImageIds } from '@/hooks/useFileImages';
 import AsyncSwitch from '@/components/common/AsyncSwitch.vue';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
-import { useUserStore } from "@/stores/user";
 import { ref, onMounted, reactive, nextTick, defineAsyncComponent } from "vue";
 import { ElMessage, type FormInstance } from "element-plus";
 import { Search, Refresh, Plus, Edit, Delete } from "@element-plus/icons-vue";
@@ -293,7 +282,6 @@ const MarkdownEidt = defineAsyncComponent(
 );
 
 //data
-const userStore = useUserStore();
 const announcementList = ref<Announcement[]>([]);
 const { ids: announcementIds, single, multiple, handleSelectionChange } = useTableSelection((row: Announcement) => row.id);
 const total = ref<number>(0);

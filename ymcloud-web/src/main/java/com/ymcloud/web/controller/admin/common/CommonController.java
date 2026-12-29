@@ -28,7 +28,7 @@ public class CommonController {
      * 获取首页统计数据
      * @return 统计数据
      */
-    @PreAuthorize("@ss.hasPermi('admin:access')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @GetMapping("/dashboard/stats")
     public Result<DashboardStatsVO> getDashboardStats() {
         log.info("获取管理员首页统计数据");
@@ -40,7 +40,7 @@ public class CommonController {
      * 获取最近两周提交数据折线图
      * @return 折线图数据
      */
-    @PreAuthorize("@ss.hasPermi('admin:access')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @GetMapping("/dashboard/submission-chart")
     public Result<SubmissionChartVO> getSubmissionChart() {
         log.info("获取最近两周提交数据折线图");

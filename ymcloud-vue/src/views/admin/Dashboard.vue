@@ -70,6 +70,7 @@
               <el-button
                 type="primary"
                 :icon="Plus"
+                v-hasRole="PROBLEM_ROLES"
                 @click="router.push('/admin/problem/add')"
               >
                 添加题目
@@ -77,6 +78,7 @@
               <el-button
                 type="success"
                 :icon="Plus"
+                v-hasRole="CONTEST_ROLES"
                 @click="router.push('/admin/contest/add')"
               >
                 创建比赛
@@ -84,6 +86,7 @@
               <el-button
                 type="warning"
                 :icon="User"
+                v-hasRole="PLATFORM_ROLES"
                 @click="router.push('/admin/user/list')"
               >
                 用户管理
@@ -91,6 +94,7 @@
               <el-button
                 type="info"
                 :icon="Monitor"
+                v-hasRole="['ROOT']"
                 @click="router.push('/admin/monitor/server')"
               >
                 系统监控
@@ -98,6 +102,7 @@
               <el-button
                 type="danger"
                 :icon="Bell"
+                v-hasRole="PLATFORM_ROLES"
                 @click="router.push('/admin/announcement/list')"
               >
                 公告管理
@@ -105,6 +110,7 @@
               <el-button
                 type="primary"
                 :icon="Edit"
+                v-hasRole="PROBLEM_ROLES"
                 @click="router.push('/admin/problem/tag')"
               >
                 标签管理
@@ -148,7 +154,7 @@
                 <span>{{ userStore.user.username }}</span>
               </el-descriptions-item>
               <el-descriptions-item label="角色">
-                <span>{{ userStore.user.roles.join(',') }}</span>
+                <span>{{ userStore.user.role }}</span>
               </el-descriptions-item>
               <el-descriptions-item label="登录IP">
                 <span>{{ userStore.user.ipaddr }}</span>
@@ -180,6 +186,7 @@
                   type="primary"
                   text
                   size="small"
+                  v-hasRole="PLATFORM_ROLES"
                   @click="router.push('/admin/announcement/list')"
                 >
                   查看全部
@@ -244,8 +251,9 @@ import {
 import { People, ReorderFour, Trophy } from "@vicons/ionicons5";
 import { useUserStore } from "@/stores/user";
 import { useRouter } from "vue-router";
-import type { Announcement } from '@/types/announcement';
-import { getAdminAnnouncementList } from '@/api/announcement';
+import { PROBLEM_ROLES, CONTEST_ROLES, PLATFORM_ROLES } from '@/constants/role';
+import type { PublicAnnouncement } from '@/types/announcement';
+import { getAnnouncementTableList } from '@/api/announcement';
 import type { SubmissionChartVO } from '@/types/system';
 import { getAdminDashboardStats, getAdminSubmissionChart } from '@/api/system';
 
@@ -279,7 +287,7 @@ const chartData = ref<SubmissionChartVO>({
 });
 const chartLoading = ref(false);
 //最新公告
-const latestAnnouncements = ref<Announcement[]>([]);
+const latestAnnouncements = ref<PublicAnnouncement[]>([]);
 const announcementsLoading = ref(false);
 
 //methods
@@ -350,11 +358,7 @@ const loadChartData = async () => {
 const loadLatestAnnouncements = async () => {
   announcementsLoading.value = true;
   try {
-    const res = await getAdminAnnouncementList({
-      pageNo: 1,
-      pageSize: 5,
-      status: true,
-    });
+    const res = await getAnnouncementTableList({ pageNo: 1 });
     latestAnnouncements.value = res.data.data.records || [];
   } catch (e) {
     console.log(e);

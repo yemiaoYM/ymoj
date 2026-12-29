@@ -7,6 +7,7 @@ import com.ymcloud.pojo.bo.ProblemAccessScope;
 import com.ymcloud.pojo.entity.Judge;
 import com.ymcloud.pojo.query.oj.SubmissionPageQuery;
 import com.ymcloud.pojo.vo.oj.ProblemCountVO;
+import com.ymcloud.pojo.vo.oj.SubmissionTableVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -48,7 +49,7 @@ public interface JudgeMapper extends BaseMapper<Judge> {
      * @param scope 服务端生成的题目访问范围
      * @return 授权的提交分页
      */
-    Page<Judge> pagePublicSubmissions(@Param("page") Page<Judge> page,
+    Page<SubmissionTableVO> pagePublicSubmissions(@Param("page") Page<SubmissionTableVO> page,
                                      @Param("query") SubmissionPageQuery query,
                                      @Param("scope") ProblemAccessScope scope);
 

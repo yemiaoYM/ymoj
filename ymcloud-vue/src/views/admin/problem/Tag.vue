@@ -8,8 +8,8 @@
         </div>
         <x-flex class="tag-actions" align="center" :size="8">
           <el-button :icon="Refresh" :loading="loading" :disabled="buttonLoading" @click="getList">刷新</el-button>
-          <el-button v-permission="['problem:tag:add']" :icon="FolderAdd" :disabled="buttonLoading" @click="onOpenClassification()">添加分类</el-button>
-          <el-button v-permission="['problem:tag:add']" type="primary" :icon="Plus" :disabled="buttonLoading" @click="onOpenTag()">添加标签</el-button>
+          <el-button :icon="FolderAdd" :disabled="buttonLoading" @click="onOpenClassification()">添加分类</el-button>
+          <el-button type="primary" :icon="Plus" :disabled="buttonLoading" @click="onOpenTag()">添加标签</el-button>
         </x-flex>
       </x-flex>
       <el-input
@@ -39,8 +39,8 @@
               <el-text v-if="group.classification" type="info" size="small">排序 {{ group.classification.priority }}</el-text>
             </x-flex>
             <x-flex v-if="group.classification" class="tag-actions" align="center" :size="4">
-              <el-button v-permission="['problem:tag:edit']" text size="small" :icon="Edit" :disabled="buttonLoading" @click="onOpenClassification(group.classification)">编辑分类</el-button>
-              <el-button v-permission="['problem:tag:remove']" text type="danger" size="small" :icon="Delete" :disabled="buttonLoading" @click="onDeleteClassification(group.classification)">删除分类</el-button>
+              <el-button text size="small" :icon="Edit" :disabled="buttonLoading" @click="onOpenClassification(group.classification)">编辑分类</el-button>
+              <el-button text type="danger" size="small" :icon="Delete" :disabled="buttonLoading" @click="onDeleteClassification(group.classification)">删除分类</el-button>
             </x-flex>
           </x-flex>
         </template>
@@ -52,17 +52,16 @@
             effect="dark"
             size="default"
             :color="item.color"
-            :closable="canRemove && !buttonLoading"
-            :role="canEdit ? 'button' : undefined"
-            :tabindex="canEdit && !buttonLoading ? 0 : undefined"
-            :aria-label="canEdit ? '编辑标签：' + item.name : undefined"
+            :closable="!buttonLoading"
+            role="button"
+            :tabindex="!buttonLoading ? 0 : undefined"
+            :aria-label="'编辑标签：' + item.name"
             @click="onOpenTag(item)"
             @keydown.enter.prevent="onOpenTag(item)"
             @keydown.space.prevent="onOpenTag(item)"
             @close.stop="onDeleteTag(item)"
           >{{ item.name }}</el-tag>
           <el-button
-            v-permission="['problem:tag:add']"
             size="small"
             type="primary"
             plain
@@ -136,7 +135,6 @@ import modal from '@/plugins/modal';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { Plus, Edit, Delete, Folder, FolderAdd, Refresh, Search } from '@element-plus/icons-vue';
-import { useUserStore } from '@/stores/user';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
 import type {
   Tag,
@@ -155,9 +153,6 @@ import {
   deleteAdminTagClassification,
 } from '@/api/problem/tag';
 
-const userStore = useUserStore();
-const canEdit = computed(() => userStore.hasEveryPermission(['problem:tag:edit']));
-const canRemove = computed(() => userStore.hasEveryPermission(['problem:tag:remove']));
 const groups = ref<TagsWithClassification[]>([]);
 const classifications = computed(() => groups.value.flatMap(group => group.classification ? [group.classification] : []));
 const search = ref('');
@@ -206,7 +201,7 @@ const getList = () => withLoading(async () => {
 });
 
 async function onOpenTag(value: Tag | null = null, parent: TagClassification | null = null) {
-  if (buttonLoading.value || !userStore.hasEveryPermission([value ? 'problem:tag:edit' : 'problem:tag:add'])) {
+  if (buttonLoading.value) {
     return;
   }
   Object.assign(tag, value
@@ -218,7 +213,7 @@ async function onOpenTag(value: Tag | null = null, parent: TagClassification | n
 }
 
 async function onOpenClassification(value: TagClassification | null = null) {
-  if (buttonLoading.value || !userStore.hasEveryPermission([value ? 'problem:tag:edit' : 'problem:tag:add'])) {
+  if (buttonLoading.value) {
     return;
   }
   Object.assign(classification, value ?? { id: null, name: '', priority: 1 });
@@ -237,7 +232,7 @@ function onCloseClassification() {
 
 async function onSaveTag() {
   const form = tagFormRef.value;
-  if (buttonLoading.value || !form || !userStore.hasEveryPermission([tag.id === null ? 'problem:tag:add' : 'problem:tag:edit'])) {
+  if (buttonLoading.value || !form) {
     return;
   }
   await runAction(async () => {
@@ -257,7 +252,7 @@ async function onSaveTag() {
 
 async function onSaveClassification() {
   const form = classificationFormRef.value;
-  if (buttonLoading.value || !form || !userStore.hasEveryPermission([classification.id === null ? 'problem:tag:add' : 'problem:tag:edit'])) {
+  if (buttonLoading.value || !form) {
     return;
   }
   await runAction(async () => {
@@ -278,7 +273,7 @@ async function onSaveClassification() {
 }
 
 async function handleDelete(kind: 'tag' | 'classification', value: Tag | TagClassification) {
-  if (buttonLoading.value || !canRemove.value) {
+  if (buttonLoading.value) {
     return;
   }
   await runAction(async () => {

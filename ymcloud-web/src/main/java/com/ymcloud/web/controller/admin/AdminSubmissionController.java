@@ -35,7 +35,7 @@ public class AdminSubmissionController {
      * @param request 经过结构校验的操作和原执行标识
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('system:submission:rejudge')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping("/{id}/rejudge")
     public Result<Void> rejudge(@PathVariable("id") Long id, @Validated @RequestBody SubmissionExecutionDTO request) {
         log.info("重新评测，操作者：{}，提交编号：{}", SecurityUtils.getUserId(), id);
@@ -49,7 +49,7 @@ public class AdminSubmissionController {
      * @param request 已校验的状态及部分分数
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('system:submission:edit')")
+    @PreAuthorize("hasRole('ROOT')")
     @PutMapping("/{id}/status")
     public Result<Void> updateStatus(@PathVariable("id") Long id, @Validated @RequestBody SubmissionStatusDTO request) {
         log.info("修改提交状态，操作者：{}，提交编号：{}，目标状态：{}",

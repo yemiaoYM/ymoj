@@ -37,7 +37,6 @@
         <!-- 操作区域 -->
         <x-flex :size="10" align="center" style="padding-bottom: 15px;">
           <el-button
-            v-permission="['problem:problem:add']"
             plain
             type="primary"
             :icon="Plus"
@@ -46,13 +45,11 @@
             创建
           </el-button>
           <el-button
-            v-permission="['problem:problem:add']"
             type="success"
             :icon="Plus"
             @click="onOpenRemoteProblem"
           >添加远程题目</el-button>
           <el-button
-            v-permission="['problem:problem:remove']"
             plain
             type="danger"
             :icon="Delete"
@@ -76,7 +73,7 @@
             <template #default="scope">
               <AsyncSelect
                 v-model="scope.row.visibility"
-                :disabled="scope.row.visibility === PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE || !userStore.hasEveryPermission(['problem:problem:publish'])"
+                :disabled="scope.row.visibility === PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE"
                 :before-change="(value: number) => handleVisibilityChange(scope.row, value)"
                 style="width: 100px;"
               >
@@ -90,7 +87,6 @@
             <template #default="scope">
               <x-flex :size="0" justify="center">
                 <el-button
-                  v-permission="['problem:problem:query', 'problem:problem:edit']"
                   class="operation-button" 
                   type="primary" 
                   size="small" 
@@ -101,7 +97,6 @@
                   编辑
                 </el-button>
                 <el-button
-                  v-permission="['problem:testcase:query']"
                   class="operation-button" 
                   type="info" 
                   size="small" 
@@ -112,7 +107,6 @@
                   测试用例
                 </el-button>
                 <el-button
-                  v-permission="['problem:problem:remove']"
                   class="operation-button" 
                   type="danger" 
                   size="small" 
@@ -191,7 +185,6 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import { useLoading } from '@/hooks/async/useLoading';
 import AsyncSelect from '@/components/common/AsyncSelect.vue';
 import { PROBLEM_DIFFICULTIES, PROBLEM_VISIBILITY } from '@/constants/problem';
-import { useUserStore } from '@/stores/user';
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
@@ -202,7 +195,6 @@ import { Search, Refresh, Plus, Edit, Delete, DocumentCopy } from '@element-plus
 import { useRouter, useRoute } from 'vue-router';
 
 //data
-const userStore = useUserStore();
 const router = useRouter();
 const route = useRoute();
 const problemList = ref<AdminProblemVO[]>([] as AdminProblemVO[]);

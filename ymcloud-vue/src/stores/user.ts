@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { getUserProfile } from '@/api/user';
 import { login, logout, register } from '@/api/user/auth';
 import type { UserProfile } from '@/types/user';
+import type { RoleType } from '@/constants/role';
 import Storage from '@/utils/storage';
 
 /**
@@ -14,52 +15,20 @@ export const useUserStore = defineStore('userInfo', () => {
   const user = ref<UserProfile | null>(null);
   const sessionExpired = ref(false);
   const isLogin = computed(() => !!token.value && user.value !== null);
-  const isSuperAdmin = computed(() => isLogin.value && user.value?.id === 1);
   let profileRequest: Promise<void> | undefined;
 
   /**
-   * 判断单项权限，只有ID为1的超级管理员拥有全部权限
+   * 判断当前登录用户的固定角色
    */
-  const hasPermission = (permission: string): boolean => {
-    if (!permission.trim() || !token.value || !user.value) {
-      return false;
-    }
-    return isSuperAdmin.value || (permission !== '*:*:*' && user.value.permissions.includes(permission));
-  };
-
-  /**
-   * 判断是否拥有任意一项权限
-   */
-  const hasAnyPermission = (permissions: string[]): boolean => {
-    return permissions.some(hasPermission);
-  };
-
-  /**
-   * 判断是否拥有全部指定权限，空要求不授予访问
-   */
-  const hasEveryPermission = (permissions: string[]): boolean => {
-    return permissions.length > 0 && permissions.every(hasPermission);
-  };
-
-  /**
-   * 判断实际角色成员关系，角色名称不代表超级管理员身份
-   */
-  const hasRole = (role: string): boolean => {
-    return !!token.value && !!role && !!user.value && user.value.roles.includes(role);
+  const hasRole = (role: RoleType): boolean => {
+    return isLogin.value && user.value?.role === role;
   };
 
   /**
    * 判断是否拥有任意一个角色
    */
-  const hasAnyRole = (roles: string[]): boolean => {
+  const hasAnyRole = (roles: readonly RoleType[]): boolean => {
     return roles.some(hasRole);
-  };
-
-  /**
-   * 判断是否拥有全部指定角色，空要求不授予访问
-   */
-  const hasEveryRole = (roles: string[]): boolean => {
-    return roles.length > 0 && roles.every(hasRole);
   };
 
   /**
@@ -135,18 +104,13 @@ export const useUserStore = defineStore('userInfo', () => {
     user,
     token,
     isLogin,
-    isSuperAdmin,
     sessionExpired,
     clearSession,
     doLogin,
     getUserInfo,
     doLogout,
     doRegister,
-    hasPermission,
-    hasAnyPermission,
-    hasEveryPermission,
     hasRole,
     hasAnyRole,
-    hasEveryRole,
   };
 });

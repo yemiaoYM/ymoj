@@ -20,7 +20,7 @@
           label-width="120px"
           :model="form"
           :rules="rules"
-          :disabled="!loaded || saving || !canEdit"
+          :disabled="!loaded || saving"
         >
           <el-form-item label="是否允许注册" prop="registerEnabled">
             <div>
@@ -57,7 +57,6 @@
         </el-form>
         <x-flex>
           <el-button
-            v-if="canEdit"
             type="primary"
             :loading="saving"
             :disabled="!loaded"
@@ -68,25 +67,21 @@
           </el-button>
         </x-flex>
       </el-card>
-      <CarouselSetting />
     </x-flex>
   </div>
 </template>
 
 <script setup lang="ts">
 //import
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { Refresh } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import type { FormInstance, FormRules } from "element-plus";
 import { getAdminSystemSetting, updateSystemSetting } from '@/api/system';
 import type { SystemSettingDTO } from '@/types/system';
-import { useUserStore } from "@/stores/user";
-import CarouselSetting from "@/components/admin/CarouselSetting.vue";
 import { useAsyncChange } from "@/hooks/async/useAsyncChange";
 
 //data
-const userStore = useUserStore();
 const loading = ref(false);
 const { pending: saving, beforeChange: saveSetting } = useAsyncChange();
 const loaded = ref(false);
@@ -97,7 +92,6 @@ const form = ref<SystemSettingDTO>({
   icpFilingNumber: "",
   policeFilingNumber: "",
 });
-const canEdit = computed(() => userStore.hasEveryPermission(["system:setting:edit"]));
 let disposed = false;
 const rules: FormRules<SystemSettingDTO> = {
   filingEnabled: [{
@@ -145,7 +139,7 @@ const onReloadSetting = () => handleLoadSystemSetting();
 
 const onSaveSetting = async () => {
   const formInstance = formRef.value;
-  if (!formInstance || !loaded.value || saving.value || !canEdit.value) {
+  if (!formInstance || !loaded.value || saving.value) {
     return;
   }
   const saved = await saveSetting(async () => {

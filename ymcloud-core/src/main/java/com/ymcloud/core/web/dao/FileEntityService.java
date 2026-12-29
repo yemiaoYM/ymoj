@@ -2,7 +2,6 @@ package com.ymcloud.core.web.dao;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ymcloud.pojo.bo.FileAccessScope;
 import com.ymcloud.pojo.entity.FileInfo;
 import com.ymcloud.pojo.enums.FileBizType;
 import com.ymcloud.pojo.query.admin.AdminFilePageQuery;
@@ -22,10 +21,9 @@ public interface FileEntityService extends IService<FileInfo> {
      * 在分页和总数查询前过滤文件功能权限及资源归属
      * @param page 分页参数
      * @param query 文件筛选条件
-     * @param scope 服务端计算的功能及资源权限
      * @return 已授权文件分页
      */
-    Page<FileInfo> pageAuthorized(Page<FileInfo> page, AdminFilePageQuery query, FileAccessScope scope);
+    Page<FileInfo> pageAuthorized(Page<FileInfo> page, AdminFilePageQuery query);
 
     /**
      * 将当前用户预上传的正文图片关联到新建业务记录

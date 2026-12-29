@@ -171,7 +171,6 @@ public class ProblemServiceImpl implements ProblemService {
         return PageVO.of(judgePage,judge->{
             SubmissionTableVO vo= BeanUtil.copyProperties(judge,SubmissionTableVO.class);
             vo.setSubmissionId(judge.getId());
-            vo.setCanRejudge(SecurityUtils.isAdmin());
             return vo;
         });
     }

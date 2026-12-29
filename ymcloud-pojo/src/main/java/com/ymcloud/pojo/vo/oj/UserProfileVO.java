@@ -1,15 +1,13 @@
 package com.ymcloud.pojo.vo.oj;
 
+import com.ymcloud.pojo.enums.RoleType;
 import com.ymcloud.pojo.enums.UserSex;
 import lombok.Data;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
- * @PackageName: com.ymcloud.pojo.vo
- * @ClassName: UserVO
  * @Author: Yemiao
  * @CreateTime: 2025-07-22  13:18
  * @Description: 返回前端用户基本信息
@@ -76,12 +74,7 @@ public class UserProfileVO implements Serializable {
      */
     private String os;
     /**
-     * 用户角色信息
+     * 用户的固定角色
      */
-    private List<String> roles;
-
-    /**
-     * 用户权限信息
-     */
-    private List<String> permissions;
+    private RoleType role;
 }

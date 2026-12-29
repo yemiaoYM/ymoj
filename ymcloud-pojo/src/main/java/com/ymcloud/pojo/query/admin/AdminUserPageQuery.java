@@ -1,5 +1,6 @@
 package com.ymcloud.pojo.query.admin;
 
+import com.ymcloud.pojo.enums.RoleType;
 import com.ymcloud.pojo.query.PageQuery;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
@@ -34,4 +35,8 @@ public class AdminUserPageQuery extends PageQuery {
      */
     private Integer status;
 
+    /**
+     * 用户的固定角色
+     */
+    private RoleType role;
 }

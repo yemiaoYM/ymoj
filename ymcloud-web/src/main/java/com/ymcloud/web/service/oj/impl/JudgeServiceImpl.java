@@ -138,7 +138,7 @@ public class JudgeServiceImpl implements JudgeService {
      * @param request 人工状态，null 表示创建新的评测任务
      */
     private void replaceExecution(Long submissionId, String expectedExecutionId, SubmissionStatusDTO request) {
-        if (request != null && !SecurityUtils.isSuperAdmin(SecurityUtils.getUserId())) {
+        if (request != null && !SecurityUtils.isSuperAdmin()) {
             throw new SubmissionException("仅超级管理员可以手动改判", HttpStatus.FORBIDDEN);
         }
         if (submissionId <= 0) {
@@ -159,16 +159,17 @@ public class JudgeServiceImpl implements JudgeService {
                 throw new ContestNotExistException();
             }
         }
-        if (!SecurityUtils.isAdmin()
-                && (contest == null || !resourceAccess.canManageContest(contest))) {
-            throw new SubmissionException("无权重评该提交", HttpStatus.FORBIDDEN);
-        }
         Problem problem = problems.lambdaQuery()
                 .eq(Problem::getId, existing.getProblemId())
                 .last("FOR UPDATE")
                 .one();
         if (problem == null) {
             throw new ProblemNotExistException();
+        }
+        if (contest == null) {
+            resourceAccess.requireManageProblem(problem);
+        } else {
+            resourceAccess.requireManageContest(contest);
         }
         JudgeDispatch previous = dispatches.lambdaQuery()
                 .eq(JudgeDispatch::getSubmissionId, submissionId)
@@ -588,7 +589,7 @@ public class JudgeServiceImpl implements JudgeService {
      * @param owner 任务所属用户 ID
      */
     private void requireOwner(Long currentUser, Long owner) {
-        if (!Objects.equals(currentUser, owner) && !SecurityUtils.isSuperAdmin(currentUser)) {
+        if (!Objects.equals(currentUser, owner) && !SecurityUtils.isSuperAdmin()) {
             throw new JudgeException("无权查看他人的评测状态", HttpStatus.FORBIDDEN);
         }
     }

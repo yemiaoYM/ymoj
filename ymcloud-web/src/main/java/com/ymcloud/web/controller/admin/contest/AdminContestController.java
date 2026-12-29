@@ -55,7 +55,7 @@ public class AdminContestController {
      * @param contestId 比赛id
      * @return 十进制文件主键
      */
-    @PreAuthorize("@ss.hasAnyPermi('contest:contest:add', 'contest:contest:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PostMapping("/description/image")
     public Result<Long> uploadDescriptionImage(@RequestParam("file") MultipartFile file,
                                                @RequestParam(value = "contestId",required = false) Long contestId) {
@@ -74,7 +74,7 @@ public class AdminContestController {
      * @return 已登记文件的公开地址
      */
     @PostMapping("/image")
-    @PreAuthorize("@ss.hasAnyPermi('contest:contest:add', 'contest:contest:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     public Result<String> uploadContest(@RequestParam("file") MultipartFile file) {
         log.info("上传比赛封面");
         Long fileId = imageService.upload(file);
@@ -86,7 +86,7 @@ public class AdminContestController {
      * @param pageQuery 查询条件
      * @return 比赛列表
      */
-    @PreAuthorize("@ss.hasPermi('contest:contest:list')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @GetMapping("/list")
     public Result<PageVO<Contest>> queryList(@Validated AdminContestPageQuery pageQuery) {
         log.info("查询比赛列表:{}", pageQuery);
@@ -99,7 +99,7 @@ public class AdminContestController {
      * @param id 比赛ID
      * @return 比赛信息
      */
-    @PreAuthorize("@ss.hasPermi('contest:contest:query')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @GetMapping("/{id}")
     public Result<AdminContestVO> getContestById(@PathVariable("id") Long id) {
         log.info("根据ID查询比赛:{}", id);
@@ -112,7 +112,7 @@ public class AdminContestController {
      * @param contestDTO 比赛信息
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('contest:contest:add')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PostMapping
     public Result<Void> addContest(@RequestBody @Validated ContestDTO contestDTO) {
         log.info("新增比赛");
@@ -126,7 +126,7 @@ public class AdminContestController {
      * @param contestDTO 比赛信息
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('contest:contest:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PutMapping("/{id}")
     public Result<Void> updateContest(@PathVariable("id") Long id, @Validated @RequestBody ContestDTO contestDTO) {
         log.info("修改比赛: id={}", id);
@@ -139,7 +139,7 @@ public class AdminContestController {
      * @param ids 比赛ID列表
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('contest:contest:remove')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @DeleteMapping("/{ids}")
     public Result<Void> deleteContestById(@PathVariable("ids") List<Long> ids) {
         log.info("根据ID删除比赛:{}", ids);
@@ -154,7 +154,7 @@ public class AdminContestController {
      * @param password 密码（密码比赛时必填）
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('contest:contest:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PutMapping("/{id}/visibility")
     public Result<Void> updateContestVisibility(@PathVariable("id") Long id, 
                                                 @RequestParam("visibility") Integer visibility,
@@ -170,7 +170,7 @@ public class AdminContestController {
      * @param request 新比赛标题、访问类型、密码和时间
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('contest:contest:add')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PostMapping("/{id}/clone")
     public Result<Void> cloneContest(@PathVariable("id") Long id,
                                      @RequestBody @Validated CloneContestDTO request) {
@@ -184,7 +184,7 @@ public class AdminContestController {
      * @param contestId 比赛ID
      * @return 比赛题目列表
      */
-    @PreAuthorize("@ss.hasPermi('contest:problem:list')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @GetMapping("/{contestId}/problems")
     public Result<List<ContestProblemTableVO>> getContestProblems(@PathVariable("contestId") Long contestId) {
         log.info("获取比赛题目列表: contestId={}", contestId);
@@ -198,7 +198,7 @@ public class AdminContestController {
      * @param pageQuery 查询条件
      * @return 可添加的题目列表
      */
-    @PreAuthorize("@ss.hasPermi('contest:problem:list')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @GetMapping("/{contestId}/available-problems")
     public Result<PageVO<Problem>> getAvailableProblems(@PathVariable("contestId") Long contestId,
                                                         @Validated AdminProblemPageQuery pageQuery) {
@@ -214,7 +214,7 @@ public class AdminContestController {
      * @param problemIds 题目ID列表
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('contest:problem:add')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PostMapping("/{contestId}/problems/{problemIds}")
     public Result<Void> addProblemsToContest(@PathVariable("contestId") Long contestId,
                                              @PathVariable("problemIds") List<Long> problemIds) {
@@ -231,7 +231,7 @@ public class AdminContestController {
      * @param color 气球颜色
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('contest:problem:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PutMapping("/{contestId}/problems/{problemId}")
     public Result<Void> updateContestProblem(@PathVariable("contestId") Long contestId,
                                              @PathVariable("problemId") Long problemId,
@@ -249,7 +249,7 @@ public class AdminContestController {
      * @param problemIds 题目IDs
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('contest:problem:remove')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @DeleteMapping("/{contestId}/problems/{problemIds}")
     public Result<Void> removeContestProblem(@PathVariable("contestId") Long contestId,
                                              @PathVariable("problemIds") List<Long> problemIds) {
@@ -264,7 +264,7 @@ public class AdminContestController {
      * @param ids 完整的有序比赛题目关联 ID
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('contest:problem:edit')")
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PutMapping("/{contestId}/problem-order")
     public Result<Void> reorderProblems(@PathVariable("contestId") Long contestId,
                                         @RequestBody List<Long> ids) {

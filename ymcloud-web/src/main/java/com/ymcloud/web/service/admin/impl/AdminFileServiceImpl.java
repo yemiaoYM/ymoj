@@ -4,10 +4,8 @@ import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ymcloud.common.constant.HttpStatus;
 import com.ymcloud.common.exception.file.FileException;
-import com.ymcloud.core.security.service.ResourceAccessService;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.core.web.dao.FileEntityService;
-import com.ymcloud.pojo.bo.FileAccessScope;
 import com.ymcloud.pojo.bo.FileUploadBO;
 import com.ymcloud.pojo.entity.FileInfo;
 import com.ymcloud.pojo.enums.FileBizType;
@@ -15,11 +13,9 @@ import com.ymcloud.pojo.query.admin.AdminFilePageQuery;
 import com.ymcloud.pojo.vo.admin.AdminFileVO;
 import com.ymcloud.pojo.vo.common.PageVO;
 import com.ymcloud.web.service.admin.AdminFileService;
-import com.ymcloud.web.service.admin.FileAccessPolicy;
 import com.ymcloud.web.service.file.FileService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -43,12 +39,6 @@ public class AdminFileServiceImpl implements AdminFileService {
     @Autowired
     private FileService fileService;
 
-    @Autowired
-    private FileAccessPolicy access;
-
-    @Autowired
-    private ResourceAccessService resourceAccess;
-
     /**
      * 在分页及总数查询前过滤功能权限和业务资源归属
      * @param query 已校验的文件筛选条件
@@ -56,21 +46,10 @@ public class AdminFileServiceImpl implements AdminFileService {
      */
     @Override
     public PageVO<AdminFileVO> queryList(AdminFilePageQuery query) {
-        FileAccessScope scope = new FileAccessScope();
-        scope.setUserId(SecurityUtils.getUserId());
-        scope.setAdministrator(SecurityUtils.isAdmin());
-        scope.setProblemManager(resourceAccess.isProblemManager());
-        scope.setContestManager(resourceAccess.isContestManager());
-        scope.setGeneralFiles(access.canListGeneralFiles());
-        scope.setPrivateFiles(access.canAccessPrivateFiles());
-        scope.setTestData(access.canAccessTestData());
-        if (!scope.isGeneralFiles() && !scope.isTestData()) {
-            throw new AccessDeniedException("访问权限不足");
-        }
         resolveBizType(query.getBizType());
         Page<FileInfo> page = Page.of(query.getPageNum(), query.getPageSize());
-        Page<FileInfo> result = fileEntityService.pageAuthorized(page, query, scope);
-        return PageVO.of(result, this::metadata);
+        Page<FileInfo> result = fileEntityService.pageAuthorized(page, query);
+        return PageVO.of(result, AdminFileVO.class);
     }
 
     /**
@@ -87,7 +66,8 @@ public class AdminFileServiceImpl implements AdminFileService {
                 .uploaderId(SecurityUtils.getUserId())
                 .build();
         try (InputStream input = file.getInputStream()) {
-            return metadata(fileService.upload(request, input, file.getSize()));
+            FileInfo uploaded = fileService.upload(request, input, file.getSize());
+            return BeanUtil.copyProperties(uploaded, AdminFileVO.class);
         } catch (IOException e) {
             throw new FileException("读取上传文件失败", e);
         }
@@ -119,17 +99,5 @@ public class AdminFileServiceImpl implements AdminFileService {
                 .filter(type -> type.getCode() == code)
                 .findFirst()
                 .orElseThrow(() -> new FileException("文件业务类型不合法", HttpStatus.BAD_REQUEST));
-    }
-
-    /**
-     * 组装已通过列表资源过滤或上传归属验证的文件元数据
-     * @param file 已授权文件
-     * @return 文件展示信息
-     */
-    private AdminFileVO metadata(FileInfo file) {
-        AdminFileVO view = BeanUtil.copyProperties(file, AdminFileVO.class);
-        view.setCanDownload(access.canDownloadAuthorizedFile(file));
-        view.setCanDelete(access.canDelete(file));
-        return view;
     }
 }

@@ -2,12 +2,10 @@ package com.ymcloud.web.service.file;
 
 import com.ymcloud.pojo.bo.FileUploadBO;
 import com.ymcloud.pojo.entity.FileInfo;
-import com.ymcloud.pojo.enums.FileBizType;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.List;
 
 /**
@@ -34,17 +32,20 @@ public interface FileService {
     FileInfo getById(Long fileId);
 
     /**
-     * 打开文件
-     * @param fileId 文件id
-     * @return 调用方负责关闭的文件流
+     * 读取当前用户可见的文件
+     * @param fileId 文件主键
+     * @param contestId 可选的比赛访问上下文
+     * @return 授权文件及响应头
      */
-    ResponseEntity<Resource> open(Long fileId);
+    ResponseEntity<Resource> open(Long fileId, Long contestId);
 
     /**
-     * 下载文件
-     * @param fileId 文件id
+     * 下载当前用户可见的文件
+     * @param fileId 文件主键
+     * @param contestId 可选的比赛访问上下文
+     * @return 授权文件及响应头
      */
-    ResponseEntity<Resource> download(Long fileId);
+    ResponseEntity<Resource> download(Long fileId, Long contestId);
 
     /**
      * 删除普通文件登记并在提交后清理对象

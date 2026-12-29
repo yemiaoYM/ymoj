@@ -62,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import { CONTEST_ROLES, PROBLEM_ROLES } from '@/constants/role';
 import { computed, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Edit, Refresh } from '@element-plus/icons-vue';
@@ -72,13 +73,11 @@ import type { SubmissionTableVO } from '@/types/submission';
 import { getStatusType } from '@/utils/utils';
 import { JUDGE_STATUS, FINAL_JUDGE_STATUS_OPTIONS, type FinalJudgeStatusCode } from '@/constants/judge';
 
-const props = defineProps<{ submission: SubmissionTableVO }>();
+const props = defineProps<{ submission: SubmissionTableVO; isContest: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const userStore = useUserStore();
-const canEditStatus = computed(() => userStore.isSuperAdmin
-  && userStore.hasPermission('system:submission:edit'));
-const canRejudge = computed(() => props.submission.canRejudge
-  && userStore.hasPermission('system:submission:rejudge'));
+const canEditStatus = computed(() => userStore.hasRole('ROOT'));
+const canRejudge = computed(() => userStore.hasAnyRole(props.isContest ? CONTEST_ROLES : PROBLEM_ROLES));
 const { pending, beforeChange } = useAsyncChange();
 const editing = ref(false);
 const actionsOpen = ref(false);

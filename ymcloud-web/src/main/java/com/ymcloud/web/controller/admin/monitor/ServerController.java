@@ -24,7 +24,7 @@ public class ServerController {
      * 获取服务器基本信息
      */
     @GetMapping()
-    @PreAuthorize("@ss.hasPermi('monitor:server:list')")
+    @PreAuthorize("hasRole('ROOT')")
     public Result<Server> getInfo() {
         try {
             Server server = new Server();
