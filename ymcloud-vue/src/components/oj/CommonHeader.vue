@@ -95,7 +95,15 @@
       </x-flex>
       <x-flex class="r-content" align="center" style="margin-right: 25px;">
         <ThemeSelect v-if="!isMobile" />
-        <el-button v-if="!isLogin" type="primary" plain round size="large" @click="Login">登录 | 注册</el-button>
+        <el-skeleton v-if="userLoading" class="user-placeholder" animated>
+          <template #template>
+            <x-flex align="center" :size="8" :wrap="false">
+              <el-skeleton-item variant="circle" style="width: 40px; height: 40px;" />
+              <el-skeleton-item variant="text" style="width: 64px; height: 18px;" />
+            </x-flex>
+          </template>
+        </el-skeleton>
+        <el-button v-else-if="!isLogin" type="primary" plain round size="large" @click="Login">登录 | 注册</el-button>
         <x-flex v-else-if="user">
           <Avatar
             :src="user.avatar" 
@@ -141,7 +149,8 @@ const Avatar=defineAsyncComponent(()=>import('@/components/common/Avatar.vue'));
 const userStore=useUserStore();
 const router=useRouter();
 const route=useRoute();
-const { user, isLogin }=storeToRefs(userStore);
+const { user, token, profileLoading, isLogin } = storeToRefs(userStore);
+const userLoading = computed(() => Boolean(token.value && !user.value && profileLoading.value));
 const { pending: loggingOut, beforeChange: logout } = useAsyncChange();
 
 const isMobile = ref<boolean>(window.innerWidth <= 1024);
@@ -234,5 +243,8 @@ const toAdmin=()=>{
 }
 .mobile-theme {
   padding: 12px 20px;
+}
+.user-placeholder {
+  width: auto;
 }
 </style>

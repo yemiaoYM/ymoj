@@ -7,6 +7,21 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 //gzip静态资源压缩配置
 import viteCompression from 'vite-plugin-compression';
 
+function getPackageName(id: string): string | null {
+  const normalized = id.replace(/\\/g, '/');
+  const marker = '/node_modules/';
+  const index = normalized.lastIndexOf(marker);
+  if (index === -1) {
+    return null;
+  }
+  const rest = normalized.slice(index + marker.length);
+  const parts = rest.split('/');
+  if (!parts[0]) {
+    return null;
+  }
+  return parts[0].startsWith('@') && parts[1] ? `${parts[0]}/${parts[1]}` : parts[0];
+}
+
 export default defineConfig({
   plugins: [
     vue(),
@@ -66,8 +81,36 @@ export default defineConfig({
         entryFileNames: 'assets/js/[name]-[hash].js',
         assetFileNames: 'assets/[ext]/[name]-[hash].[ext]',
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            return id.toString().split('node_modules/')[1].split('/')[0].toString();
+          if (id.includes('vite/preload-helper') || id.includes('commonjsHelpers')) {
+            return 'vue-vendor';
+          }
+          const pkg = getPackageName(id);
+          if (!pkg) {
+            return;
+          }
+          if (
+            pkg === 'vue'
+            || pkg.startsWith('@vue/')
+            || pkg === 'vue-router'
+            || pkg === 'pinia'
+            || pkg === 'vue-demi'
+          ) {
+            return 'vue-vendor';
+          }
+          if (pkg === 'echarts' || pkg === 'zrender') {
+            return 'echarts';
+          }
+          if (pkg === 'katex') {
+            return 'katex';
+          }
+          if (pkg.startsWith('@codemirror/') || pkg.startsWith('@lezer/')) {
+            return 'codemirror-v6';
+          }
+          if (pkg === 'codemirror' || pkg === 'codemirror-editor-vue3') {
+            return 'codemirror';
+          }
+          if (pkg === 'md-editor-v3' || pkg === 'markdown-it' || pkg.startsWith('markdown-it-')) {
+            return 'md-editor';
           }
         }
       }

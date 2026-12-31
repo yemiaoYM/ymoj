@@ -3,8 +3,15 @@
     <x-flex class="home-main" vertical :size="20">
       <el-card v-if="bannerList.length" :body-style="{ padding: '0' }">
         <el-carousel class="home-banner" trigger="click" arrow="hover" height="100%">
-          <el-carousel-item v-for="item in bannerList" :key="item">
-            <el-image class="banner-image" alt="YMOJ 首页轮播图" fit="cover" :src="item" />
+          <el-carousel-item v-for="(item, index) in bannerList" :key="item">
+            <el-image
+              class="banner-image"
+              alt="YMOJ 首页轮播图"
+              fit="cover"
+              :src="item"
+              :fetchpriority="index === 0 ? 'high' : undefined"
+              :lazy="index > 0"
+            />
           </el-carousel-item>
         </el-carousel>
       </el-card>

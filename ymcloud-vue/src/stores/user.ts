@@ -13,6 +13,7 @@ export const useUserStore = defineStore('userInfo', () => {
   // Token 存在而资料为空时尚未完成身份加载，不能据此授予权限
   const token = ref(Storage.get<string>('Authorization') || '');
   const user = ref<UserProfile | null>(null);
+  const profileLoading = ref(false);
   const sessionExpired = ref(false);
   const isLogin = computed(() => !!token.value && user.value !== null);
   let profileRequest: Promise<void> | undefined;
@@ -37,6 +38,7 @@ export const useUserStore = defineStore('userInfo', () => {
    */
   const clearSession = (expired = false) => {
     profileRequest = undefined;
+    profileLoading.value = false;
     user.value = null;
     token.value = '';
     sessionExpired.value = expired;
@@ -46,22 +48,25 @@ export const useUserStore = defineStore('userInfo', () => {
   /**
    * 获取当前用户资料，同一会话中的并发调用共享请求
    * @param force 是否重新获取已加载的资料
+   * @param silent 失败时是否跳过全局错误提示
    * @returns 资料请求完成通知
    */
-  const getUserInfo = (force = false): Promise<void> => {
+  const getUserInfo = (force = false, silent = false): Promise<void> => {
     if (profileRequest) {
       return profileRequest;
     }
     if (!token.value || (user.value && !force)) {
       return Promise.resolve();
     }
-    const request = getUserProfile().then(response => {
+    profileLoading.value = true;
+    const request = getUserProfile(silent).then(response => {
       if (profileRequest === request) {
         user.value = response.data.data;
       }
     }).finally(() => {
       if (profileRequest === request) {
         profileRequest = undefined;
+        profileLoading.value = false;
       }
     });
     profileRequest = request;
@@ -103,6 +108,7 @@ export const useUserStore = defineStore('userInfo', () => {
   return {
     user,
     token,
+    profileLoading,
     isLogin,
     sessionExpired,
     clearSession,

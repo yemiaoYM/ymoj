@@ -239,7 +239,17 @@ function useOriginal() {
   }
 }
 
-function onConfirm() {
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob | null> {
+  return new Promise(resolve => canvas.toBlob(resolve, type, quality));
+}
+
+function replaceFileExtension(name: string, ext: string): string {
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  return `${base || 'image'}.${ext}`;
+}
+
+async function onConfirm() {
   const source = original.value;
   if (!source || !cropper || !ready.value || exporting.value || props.disabled) {
     return;
@@ -255,39 +265,63 @@ function onConfirm() {
       imageSmoothingQuality: 'high',
       fillColor: '#fff',
     });
-    canvas.toBlob((blob) => {
+    const webpBlob = await canvasToBlob(canvas, 'image/webp', 0.85);
+    if (current !== generation) {
+      return;
+    }
+    let blob: Blob | null = null;
+    if (source.type === 'image/webp') {
+      blob = webpBlob?.type === 'image/webp' ? webpBlob : null;
+    } else if (webpBlob?.type === 'image/webp') {
+      const originalBlob = await canvasToBlob(canvas, source.type);
       if (current !== generation) {
         return;
       }
+      blob = originalBlob?.type === source.type && originalBlob.size < webpBlob.size
+        ? originalBlob
+        : webpBlob;
+    } else {
+      const originalBlob = await canvasToBlob(canvas, source.type);
+      if (current !== generation) {
+        return;
+      }
+      blob = originalBlob?.type === source.type ? originalBlob : null;
+    }
+    if (!blob) {
+      ElNotification({
+        title: '裁剪导出失败',
+        message: '无法导出受支持的图片格式，请使用原图或更换图片。',
+        type: 'error',
+      });
+      return;
+    }
+    if (blob.size > props.maxSizeMb * 1024 * 1024) {
+      ElNotification({
+        title: '裁剪结果无法使用',
+        message: `请缩小裁剪范围或更换图片，导出文件不能超过 ${props.maxSizeMb} MB。`,
+        type: 'error',
+      });
+      return;
+    }
+    // 导出为 WebP 时同步规范文件后缀，满足后端魔数与扩展名一致校验
+    const fileName = blob.type === 'image/webp'
+      ? replaceFileExtension(source.name, 'webp')
+      : source.name;
+    emit('cropped', new File([blob], fileName, { type: blob.type }));
+    visible.value = false;
+  } catch {
+    if (current === generation) {
+      ElNotification({
+        title: '裁剪导出失败',
+        message: '请重试或重新选择图片。',
+        type: 'error',
+      });
+    }
+  } finally {
+    if (current === generation) {
       exporting.value = false;
       cropper?.enable();
-      if (!blob || blob.type !== source.type) {
-        ElNotification({
-          title: '裁剪导出失败',
-          message: '无法按原格式导出，请使用原图或更换图片。',
-          type: 'error',
-        });
-        return;
-      }
-      if (blob.size > props.maxSizeMb * 1024 * 1024) {
-        ElNotification({
-          title: '裁剪结果无法使用',
-          message: `请缩小裁剪范围或更换图片，导出文件不能超过 ${props.maxSizeMb} MB。`,
-          type: 'error',
-        });
-        return;
-      }
-      emit('cropped', new File([blob], source.name, { type: blob.type }));
-      visible.value = false;
-    }, source.type);
-  } catch {
-    exporting.value = false;
-    cropper.enable();
-    ElNotification({
-      title: '裁剪导出失败',
-      message: '请重试或重新选择图片。',
-      type: 'error',
-    });
+    }
   }
 }
 

@@ -16,12 +16,14 @@ import type {
 
 /**
  * 获取当前用户基本信息
+ * @param skipErrorMessage 失败时是否跳过全局错误提示
  * @returns 包含当前用户基本信息的完整响应
  */
-export function getUserProfile() {
+export function getUserProfile(skipErrorMessage = false) {
   return request<ApiResult<UserProfile>>({
     url: '/user/profile',
     method: 'GET',
+    skipErrorMessage,
   });
 }
 

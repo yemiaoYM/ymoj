@@ -46,7 +46,12 @@ router.beforeEach(async (to, from) => {
   const loginTarget = { path: loginPath, query: { redirect: to.fullPath } };
 
   try {
+    const isPublicNonLogin = !requireLogin && !isAdmin && to.path !== loginPath;
     if (userStore.token && !userStore.user) {
+      if (isPublicNonLogin) {
+        userStore.getUserInfo(false, true).catch(() => {});
+        return true;
+      }
       await userStore.getUserInfo();
     }
     if (!userStore.isLogin) {

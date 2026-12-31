@@ -101,6 +101,7 @@ import ImageCropUpload from '@/components/common/ImageCropUpload.vue';
 import MarkdownToolbarMenu from '@/components/common/markdown/MarkdownToolbarMenu.vue';
 import { useFileImages } from '@/hooks/useFileImages';
 import { uploadMarkdownImage } from '@/api/storage';
+import { setupMarkdown } from '@/utils/markdownSetup';
 import { ElMessage } from 'element-plus';
 import 'md-editor-v3/lib/style.css';
 
@@ -128,6 +129,7 @@ export default defineComponent({
   },
   emits: ["update:content", "image-uploaded"],
   setup(props, { emit }) {
+    setupMarkdown();
     const theme = useThemeStore();
     //配置
     const toolbars = [

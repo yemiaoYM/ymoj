@@ -40,8 +40,11 @@ import { useThemeStore } from '@/stores/theme';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { MdPreview } from 'md-editor-v3';
 import { sanitizeMarkdown } from '@/utils/markdown';
+import { setupMarkdown } from '@/utils/markdownSetup';
 import type { PublicAnnouncement } from '@/types/announcement';
 import 'md-editor-v3/lib/preview.css';
+
+setupMarkdown();
 
 defineProps<{ announcement: PublicAnnouncement }>();
 
