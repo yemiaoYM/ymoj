@@ -1,6 +1,7 @@
 package com.ymcloud.web.controller.admin.problem;
 
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RepeatSubmit;
 import com.ymcloud.pojo.dto.admin.TagClassificationDTO;
 import com.ymcloud.pojo.dto.admin.TagDTO;
 import com.ymcloud.pojo.entity.TagClassification;
@@ -46,6 +47,7 @@ public class AdminTagController {
      * @param tag 标签信息
      * @return 操作结果
      */
+    @RepeatSubmit(interval = 3000, message = "请勿重复提交新增标签请求")
     @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping
     public Result<Void> addTag(@Validated @RequestBody TagDTO tag) {
@@ -85,6 +87,7 @@ public class AdminTagController {
      * @param tagClassification 标签分类信息
      * @return 操作结果
      */
+    @RepeatSubmit(interval = 3000, message = "请勿重复提交新增标签分类请求")
     @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping("/classification")
     public Result<Void> addTagClassification(@Validated @RequestBody TagClassificationDTO tagClassification) {

@@ -1,6 +1,9 @@
 package com.ymcloud.web.controller.admin.problem;
 
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RateLimit;
+import com.ymcloud.core.annotation.RepeatSubmit;
+import com.ymcloud.core.enums.LimitScope;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.pojo.bo.ImageUploadBO;
 import com.ymcloud.pojo.dto.admin.ProblemDTO;
@@ -72,6 +75,8 @@ public class AdminProblemController {
      * @param request SPJ 语言和源码
      * @return 编译结果
      */
+    @RateLimit(key = "admin:spj:compile", window = 60, max = 6, scope = LimitScope.USER, message = "SPJ 编译请求过于频繁，请稍后再试")
+    @RepeatSubmit(interval = 3000, message = "请勿重复提交 SPJ 编译")
     @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping("/spj/compile")
     public Result<SpjCompileVO> compileSpj(@Validated @RequestBody SpjCompileDTO request) {
@@ -110,6 +115,7 @@ public class AdminProblemController {
      * @param problemDTO 题目信息，展示 ID 为1～15位字母、数字或下划线
      * @return 新增题目的展示 ID
      */
+    @RepeatSubmit(interval = 3000, message = "请勿重复提交新增题目请求")
     @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping
     public Result<String> addProblem(@RequestBody @Validated(ProblemDTO.Create.class) ProblemDTO problemDTO) {

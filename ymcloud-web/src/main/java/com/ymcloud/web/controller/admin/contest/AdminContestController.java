@@ -2,6 +2,9 @@ package com.ymcloud.web.controller.admin.contest;
 
 import com.ymcloud.common.constant.FileConstants;
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RateLimit;
+import com.ymcloud.core.annotation.RepeatSubmit;
+import com.ymcloud.core.enums.LimitScope;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.pojo.bo.ImageUploadBO;
 import com.ymcloud.pojo.dto.admin.CloneContestDTO;
@@ -112,6 +115,7 @@ public class AdminContestController {
      * @param contestDTO 比赛信息
      * @return 操作结果
      */
+    @RepeatSubmit(interval = 3000, message = "请勿重复提交新增比赛请求")
     @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PostMapping
     public Result<Void> addContest(@RequestBody @Validated ContestDTO contestDTO) {
@@ -170,6 +174,8 @@ public class AdminContestController {
      * @param request 新比赛标题、访问类型、密码和时间
      * @return 操作结果
      */
+    @RateLimit(key = "admin:contest:clone", window = 60, max = 10, scope = LimitScope.USER, message = "克隆比赛过于频繁，请稍后再试")
+    @RepeatSubmit(interval = 5000, message = "请勿重复提交克隆比赛请求")
     @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
     @PostMapping("/{id}/clone")
     public Result<Void> cloneContest(@PathVariable("id") Long id,

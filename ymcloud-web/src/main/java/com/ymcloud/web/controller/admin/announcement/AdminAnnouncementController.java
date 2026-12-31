@@ -1,6 +1,7 @@
 package com.ymcloud.web.controller.admin.announcement;
 
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RepeatSubmit;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.pojo.bo.ImageUploadBO;
 import com.ymcloud.pojo.dto.admin.AnnouncementDTO;
@@ -85,6 +86,7 @@ public class AdminAnnouncementController {
      * @param announcementDTO 公告信息
      * @return 操作结果
      */
+    @RepeatSubmit(interval = 3000, message = "请勿重复提交新增公告请求")
     @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @PostMapping
     public Result<Void> addAnnouncement(@Validated @RequestBody AnnouncementDTO announcementDTO) {

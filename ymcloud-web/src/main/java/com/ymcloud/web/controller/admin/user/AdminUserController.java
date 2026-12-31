@@ -1,6 +1,7 @@
 package com.ymcloud.web.controller.admin.user;
 
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RepeatSubmit;
 import com.ymcloud.pojo.dto.admin.ResetUserPasswordDTO;
 import com.ymcloud.pojo.dto.admin.UpdateUserStatusDTO;
 import com.ymcloud.pojo.dto.admin.UserDTO;
@@ -72,6 +73,7 @@ public class AdminUserController {
      * @param user 用户信息
      * @return 操作结果
      */
+    @RepeatSubmit(interval = 3000, message = "请勿重复提交新增用户请求")
     @PreAuthorize("hasAnyRole('ROOT', 'ADMIN')")
     @PostMapping
     public Result<Void> addUser(@RequestBody @Validated UserDTO user) {

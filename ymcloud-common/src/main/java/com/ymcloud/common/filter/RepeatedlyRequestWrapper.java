@@ -32,44 +32,45 @@ public class RepeatedlyRequestWrapper extends HttpServletRequestWrapper {
         body = HttpHelper.getBodyString(request).getBytes(Constants.UTF8);
     }
 
+    /**
+     * 获取已缓存的请求体原始字节，避免防重校验时二次解码分配
+     * @return 请求体字节数组
+     */
+    public byte[] getBodyBytes() {
+        return body;
+    }
+
     @Override
     public BufferedReader getReader() throws IOException {
-        return new BufferedReader(new InputStreamReader(getInputStream()));
+        return new BufferedReader(new InputStreamReader(getInputStream(), Constants.UTF8));
     }
 
     @Override
     public ServletInputStream getInputStream() throws IOException {
         final ByteArrayInputStream bais = new ByteArrayInputStream(body);
-        return new ServletInputStream()
-        {
+        return new ServletInputStream() {
             @Override
-            public int read() throws IOException
-            {
+            public int read() throws IOException {
                 return bais.read();
             }
 
             @Override
-            public int available() throws IOException
-            {
-                return body.length;
+            public int available() throws IOException {
+                return bais.available();
             }
 
             @Override
-            public boolean isFinished()
-            {
-                return false;
+            public boolean isFinished() {
+                return bais.available() == 0;
             }
 
             @Override
-            public boolean isReady()
-            {
-                return false;
+            public boolean isReady() {
+                return true;
             }
 
             @Override
-            public void setReadListener(ReadListener readListener)
-            {
-
+            public void setReadListener(ReadListener readListener) {
             }
         };
     }

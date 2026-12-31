@@ -1,7 +1,9 @@
 package com.ymcloud.web.controller.oj;
 
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RateLimit;
 import com.ymcloud.core.annotation.RepeatSubmit;
+import com.ymcloud.core.enums.LimitScope;
 import com.ymcloud.pojo.dto.JudgeDTO;
 import com.ymcloud.pojo.dto.TestJudgeDTO;
 import com.ymcloud.pojo.vo.oj.JudgeResultVO;
@@ -35,7 +37,9 @@ public class JudgeController {
      * @param judgeDTO 评测请求
      * @return 提交编号ID
      */
-    @RepeatSubmit
+    @RateLimit(key = "judge:submit:burst", window = 3, max = 1, scope = LimitScope.USER, message = "提交过于频繁，请 3 秒后再试")
+    @RateLimit(key = "judge:submit:min", window = 60, max = 15, scope = LimitScope.USER, message = "每分钟提交次数过多，请稍后再试")
+    @RepeatSubmit(interval = 5000, message = "请勿重复提交相同代码")
     @PostMapping("/submit")
     public Result<Long> judge(@Validated @RequestBody JudgeDTO judgeDTO) {
         Long submissionId = judgeService.submitJudge(judgeDTO);
@@ -49,7 +53,9 @@ public class JudgeController {
      * @param testJudgeDTO 评测请求
      * @return 提交编号ID
      */
-    @RepeatSubmit
+    @RateLimit(key = "judge:test:burst", window = 3, max = 1, scope = LimitScope.USER, message = "自测过于频繁，请 3 秒后再试")
+    @RateLimit(key = "judge:test:min", window = 60, max = 20, scope = LimitScope.USER, message = "每分钟自测次数过多，请稍后再试")
+    @RepeatSubmit(interval = 5000, message = "请勿重复提交相同自测代码")
     @PostMapping("/test")
     public Result<Long> test(@Validated @RequestBody TestJudgeDTO testJudgeDTO) {
         Long submissionId = judgeService.testJudge(testJudgeDTO);
@@ -63,6 +69,7 @@ public class JudgeController {
      * @param submissionId 提交id
      * @return 评测结果
      */
+    @RateLimit(key = "judge:status", window = 60, max = 120, scope = LimitScope.USER, message = "查询评测状态过于频繁，请稍后再试")
     @GetMapping("/status")
     public Result<JudgeResultVO> getStatus(@RequestParam(value = "submissionId") Long submissionId) {
         log.debug("查询评测状态，提交编号：{}", submissionId);

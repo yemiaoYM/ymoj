@@ -2,6 +2,8 @@ package com.ymcloud.web.controller.oj;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RateLimit;
+import com.ymcloud.core.enums.LimitScope;
 import com.ymcloud.core.security.domain.LoginUser;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.pojo.dto.UpdateUserEmailDTO;
@@ -38,6 +40,8 @@ public class UserController {
      * @param file 待校验的 JPEG、PNG 或 WebP 图片
      * @return 签名图片文件主键
      */
+    @RateLimit(key = "user:signature-image:min", window = 60, max = 15, scope = LimitScope.USER, message = "上传图片过于频繁，请稍后再试")
+    @RateLimit(key = "user:signature-image:hour", window = 3600, max = 60, scope = LimitScope.USER, message = "当前小时图片上传次数已达上限")
     @PostMapping("/signature/image")
     public Result<Long> uploadSignatureImage(@RequestParam("file") MultipartFile file) {
         return Result.ok(imageService.upload(file));
@@ -94,6 +98,8 @@ public class UserController {
      * 用户上传头像
      * @param file 图片文件
      */
+    @RateLimit(key = "user:avatar:min", window = 60, max = 10, scope = LimitScope.USER, message = "上传头像过于频繁，请稍后再试")
+    @RateLimit(key = "user:avatar:hour", window = 3600, max = 30, scope = LimitScope.USER, message = "当前小时头像上传次数已达上限")
     @PostMapping("/upload-avatar")
     public Result<?> uploadAvatar(@RequestParam("file") MultipartFile file){
         log.info("用户上传头像");

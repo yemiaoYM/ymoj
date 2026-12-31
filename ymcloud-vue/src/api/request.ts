@@ -74,7 +74,7 @@ export function setupRequestInterceptors(session: { token: string; clearSession:
         invalidateSession(response.config);
       }
       if (!response.config.skipErrorMessage) {
-        if (result.code === 400 || result.code === 409) {
+        if (result.code === 400 || result.code === 409 || result.code === 429) {
           ElMessage.warning(result.msg);
         } else {
           ElMessage.error(result.msg);
@@ -90,6 +90,7 @@ export function setupRequestInterceptors(session: { token: string; clearSession:
         invalidateSession(error.config);
       }
       let message = error.message;
+      let isRateLimited = false;
       if (error.code === AxiosError.ERR_NETWORK) {
         message = '后端接口连接异常';
       } else if (error.code === AxiosError.ETIMEDOUT) {
@@ -98,11 +99,18 @@ export function setupRequestInterceptors(session: { token: string; clearSession:
         message = '请求已中断';
       } else if (error.code === AxiosError.ERR_BAD_RESPONSE && error.response?.status === 200) {
         message = '服务响应格式错误';
+      } else if (error.response?.status === 429) {
+        isRateLimited = true;
+        message = error.response.data?.msg || '请求过于频繁，请稍后再试';
       } else if (error.response) {
         message = error.response.data?.msg || `系统接口 ${error.response.status} 异常`;
       }
       if (!error.config?.skipErrorMessage) {
-        ElMessage.error(message);
+        if (isRateLimited) {
+          ElMessage.warning(message);
+        } else {
+          ElMessage.error(message);
+        }
       }
       return Promise.reject(error);
     },

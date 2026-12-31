@@ -1,6 +1,9 @@
 package com.ymcloud.web.controller.admin;
 
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RateLimit;
+import com.ymcloud.core.annotation.RepeatSubmit;
+import com.ymcloud.core.enums.LimitScope;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.pojo.dto.SubmissionExecutionDTO;
 import com.ymcloud.pojo.dto.SubmissionStatusDTO;
@@ -35,6 +38,8 @@ public class AdminSubmissionController {
      * @param request 经过结构校验的操作和原执行标识
      * @return 操作结果
      */
+    @RateLimit(key = "admin:submission:rejudge", window = 60, max = 20, scope = LimitScope.USER, message = "重判请求过于频繁，请稍后再试")
+    @RepeatSubmit(interval = 5000, message = "该提交已触发重判，请勿重复操作")
     @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN', 'PROBLEM_ADMIN')")
     @PostMapping("/{id}/rejudge")
     public Result<Void> rejudge(@PathVariable("id") Long id, @Validated @RequestBody SubmissionExecutionDTO request) {

@@ -8,6 +8,8 @@ import com.ymcloud.common.constant.Constants;
 import com.ymcloud.common.exception.user.CaptchaGenerateException;
 import com.ymcloud.common.result.Result;
 import com.ymcloud.common.utils.RedisCache;
+import com.ymcloud.core.annotation.RateLimit;
+import com.ymcloud.core.enums.LimitScope;
 import com.ymcloud.pojo.vo.common.CaptchaVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +32,11 @@ public class CaptchaController {
 
     /**
      * 生成验证码
+     * @return 包含验证码图片与唯一标识的响应
+     * @throws CaptchaGenerateException 验证码生成失败时抛出
      */
+    @RateLimit(key = "captcha:ip", window = 60, max = 30, scope = LimitScope.IP, message = "获取验证码过于频繁，请稍后再试")
+    @RateLimit(key = "captcha:global", window = 60, max = 200, scope = LimitScope.GLOBAL, message = "当前验证码请求较多，请稍后再试")
     @GetMapping("/captchaImage")
     public Result<CaptchaVO> captchaImage() throws CaptchaGenerateException {
         CircleCaptcha captcha = CaptchaUtil.createCircleCaptcha(200, 100, 4, 10);

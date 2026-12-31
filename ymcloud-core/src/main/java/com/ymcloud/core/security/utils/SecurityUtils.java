@@ -71,6 +71,19 @@ public class SecurityUtils {
     }
 
     /**
+     * 读取当前已认证用户编号，未登录时直接返回 null 而不抛出异常
+     * @return 当前登录用户 ID，匿名请求返回 null
+     */
+    public static Long getUserIdOrNull() {
+        Authentication authentication = getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof LoginUser loginUser
+                && loginUser.getUser() != null) {
+            return loginUser.getUser().getId();
+        }
+        return null;
+    }
+
+    /**
      * 判断当前登录用户是否为超级管理员或普通管理员
      * @return 是否具有全站题目和比赛管理身份
      */

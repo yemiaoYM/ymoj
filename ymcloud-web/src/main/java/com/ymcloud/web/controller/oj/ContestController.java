@@ -1,6 +1,9 @@
 package com.ymcloud.web.controller.oj;
 
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RateLimit;
+import com.ymcloud.core.annotation.RepeatSubmit;
+import com.ymcloud.core.enums.LimitScope;
 import com.ymcloud.pojo.dto.RegisterContestDTO;
 import com.ymcloud.pojo.query.oj.ContestProblemSubmissionPageQuery;
 import com.ymcloud.pojo.query.oj.ContestRankPageQuery;
@@ -44,6 +47,8 @@ public class ContestController {
      * 注册进入比赛
      * @param registerContestDTO 请求体
      */
+    @RateLimit(key = "contest:register", window = 60, max = 10, scope = LimitScope.USER, message = "比赛验证请求过于频繁，请稍后再试")
+    @RepeatSubmit(interval = 3000, message = "请勿重复提交报名请求")
     @PostMapping("/register")
     public Result<?> registerContest(@Validated @RequestBody RegisterContestDTO registerContestDTO) {
         log.info("注册进入比赛");
@@ -106,6 +111,7 @@ public class ContestController {
      * @param query 查询请求题
      * @return 比赛排名列表
      */
+    @RateLimit(key = "contest:ranks", window = 60, max = 60, scope = LimitScope.USER_OR_IP, message = "查询比赛排名过于频繁，请稍后再试")
     @GetMapping("/ranks")
     public Result<ContestRankTableVO> listContestRanks(@Validated ContestRankPageQuery query) {
         log.info("查询比赛排名列表：{}",query);
