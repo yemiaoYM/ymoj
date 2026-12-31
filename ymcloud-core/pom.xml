@@ -54,5 +54,10 @@
             <artifactId>oshi-core</artifactId>
             <version>6.4.1</version>
         </dependency>
+        <!-- 离线 IP 归属地查询 -->
+        <dependency>
+            <groupId>org.lionsoul</groupId>
+            <artifactId>ip2region</artifactId>
+        </dependency>
     </dependencies>
 </project>

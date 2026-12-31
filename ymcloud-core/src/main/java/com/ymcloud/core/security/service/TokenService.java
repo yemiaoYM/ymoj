@@ -6,7 +6,6 @@ import cn.hutool.http.useragent.UserAgent;
 import cn.hutool.http.useragent.UserAgentUtil;
 import com.ymcloud.common.constant.CacheConstants;
 import com.ymcloud.common.constant.Constants;
-import com.ymcloud.common.utils.AddressUtils;
 import com.ymcloud.common.utils.IpUtils;
 import com.ymcloud.common.utils.RedisCache;
 import com.ymcloud.common.utils.ServletUtils;
@@ -59,6 +58,9 @@ public class TokenService {
 
     @Autowired
     private RedisSessionService redisSessionService;
+
+    @Autowired
+    private IpRegionService ipRegionService;
 
     /**
      * 获取用户身份信息
@@ -166,7 +168,7 @@ public class TokenService {
         UserAgent ua = UserAgentUtil.parse(ServletUtils.getRequest().getHeader("User-Agent"));
         String ip = IpUtils.getIpAddr();
         loginUser.setIpaddr(ip);
-        loginUser.setLoginLocation(AddressUtils.getRealAddressByIP(ip));
+        loginUser.setLoginLocation(ipRegionService.resolveLocation(ip));
         loginUser.setBrowser(ua.getBrowser().toString());
         loginUser.setOs(ua.getOs().toString());
     }

@@ -45,6 +45,7 @@
         <mybatis-plus.version>3.5.10.1</mybatis-plus.version>
         <javax.mail.version>1.6.2</javax.mail.version>
         <aws.sdk.version>2.55.12</aws.sdk.version>
+        <ip2region.version>3.3.8</ip2region.version>
     </properties>
 
     <!--父工程只控制版本统一，子工程还需要自己引入-->
@@ -121,6 +122,12 @@
                 <groupId>com.sun.mail</groupId>
                 <artifactId>javax.mail</artifactId>
                 <version>${javax.mail.version}</version>
+            </dependency>
+            <!-- 离线 IP 归属地查询 -->
+            <dependency>
+                <groupId>org.lionsoul</groupId>
+                <artifactId>ip2region</artifactId>
+                <version>${ip2region.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
