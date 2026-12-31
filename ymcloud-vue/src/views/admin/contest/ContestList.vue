@@ -1,163 +1,157 @@
 <template>
-  <div class="contest-management">
-    <x-flex vertical :size="16">
-      <el-card>
-        <!-- 搜索区域 -->
-        <el-form ref="queryFormRef" :model="queryParams" label-width="auto">
-          <x-flex :size="10">
-            <el-form-item label="关键词" prop="keyword">
-              <el-input v-model="queryParams.keyword" placeholder="请输入比赛标题或创建者" clearable />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" :icon="Search" @click="handleQuery">搜索</el-button>
-              <el-button :icon="Refresh" @click="resetQuery">重置</el-button>
-            </el-form-item>
+  <x-flex class="admin-list-page contest-management" vertical :size="16">
+    <el-card class="filter-card">
+      <template #header>
+        <el-text tag="b" type="primary" size="large">筛选条件</el-text>
+      </template>
+      <el-form
+        ref="queryFormRef"
+        class="filter-form"
+        label-width="auto"
+        :model="queryParams"
+        @submit.prevent="handleQuery"
+      >
+        <x-flex align="center" :size="[20, 12]">
+          <el-form-item label="关键词" prop="keyword">
+            <el-input v-model="queryParams.keyword" placeholder="比赛标题或创建者" clearable />
+          </el-form-item>
+          <x-flex class="filter-actions" :size="8" :wrap="false">
+            <el-button type="primary" icon="Search" native-type="submit">搜索</el-button>
+            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
           </x-flex>
-        </el-form>
-        
-        <!-- 操作区域 -->
-        <x-flex :size="10" align="center" style="padding-bottom: 15px;">
-          <el-button
-            plain
-            type="primary"
-            :icon="Plus"
-            @click="handleAdd"
-          >
-            创建比赛
-          </el-button>
-          <el-button
-            plain
-            type="danger"
-            :icon="Delete"
-            :disabled="multiple"
-            @click="handleDelete()"
-          >
-            删除
-          </el-button>
         </x-flex>
-        
-        <!-- 比赛列表 -->
-        <el-table :data="contestList" v-loading="loading" @selection-change="handleSelectionChange">
-          <el-table-column type="selection" width="50" align="center" />
-          <el-table-column label="ID" prop="id" width="60" align="center" />
-          <el-table-column label="比赛标题" prop="title" min-width="150" show-overflow-tooltip align="center"/>
-          <el-table-column label="创建者" prop="creatorUsername" width="120" align="center" />
-          <el-table-column label="赛制模式" width="80" align="center">
-            <template #default="scope">
-              <el-tag :type="getModeTagType(scope.row.mode)">
-                {{ getModeText(scope.row.mode) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="比赛状态" width="80" align="center">
-            <template #default="scope">
-              <el-tag :type="getStatusTagType(scope.row)">
-                {{ getContestStatus(scope.row) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="开始时间" prop="startTime" width="160" align="center" />
-          <el-table-column label="结束时间" prop="endTime" width="160" align="center" />
-          <el-table-column label="时长(分钟)" prop="duration" width="100" align="center" />
-          <el-table-column label="访问权限" width="120" align="center">
-            <template #default="scope">
-              <AsyncSelect
-                v-model="scope.row.visibility"
-                :before-change="(value: number) => handleVisibilityChange(scope.row, value)"
-                style="width: 80px;"
-              >
-                <el-option :value="CONTEST_VISIBILITY.PUBLIC" label="公开" />
-                <el-option :value="CONTEST_VISIBILITY.PASSWORD" label="密码" />
-                <el-option :value="CONTEST_VISIBILITY.PRIVATE" label="私有" />
-              </AsyncSelect>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="260" align="center">
-            <template #default="scope">
-              <x-flex :size="0" justify="center">
+      </el-form>
+    </el-card>
+
+    <el-card class="list-card">
+      <template #header>
+        <x-flex align="center" justify="space-between">
+          <el-text tag="b" type="primary" size="large">比赛列表</el-text>
+          <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
+            <el-button type="primary" plain icon="Plus" @click="handleAdd">创建比赛</el-button>
+            <el-button
+              type="danger"
+              plain
+              icon="Delete"
+              :disabled="multiple || loading || pending"
+              @click="handleDelete()"
+            >
+              删除
+            </el-button>
+            <el-tooltip content="刷新" placement="top">
+              <el-button circle icon="Refresh" :disabled="loading" @click="getList">刷新</el-button>
+            </el-tooltip>
+          </x-flex>
+        </x-flex>
+      </template>
+
+      <el-table
+        v-loading="loading"
+        :data="contestList"
+        height="100%"
+        row-key="id"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="48" align="center" />
+        <el-table-column label="ID" prop="id" width="76" align="center" />
+        <el-table-column label="比赛标题" prop="title" min-width="200" show-overflow-tooltip />
+        <el-table-column label="创建者" prop="creatorUsername" min-width="116" show-overflow-tooltip />
+        <el-table-column label="赛制" width="88" align="center">
+          <template #default="{ row }">
+            <el-tag :type="getModeTagType(row.mode)" effect="dark">
+              {{ getModeText(row.mode) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="92" align="center">
+          <template #default="{ row }">
+            <el-tag :type="getStatusTagType(row)" effect="dark">
+              {{ getContestStatus(row) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="开始时间" prop="startTime" min-width="172" show-overflow-tooltip />
+        <el-table-column label="结束时间" prop="endTime" min-width="172" show-overflow-tooltip />
+        <el-table-column label="时长(分钟)" prop="duration" width="96" align="right" />
+        <el-table-column label="访问权限" width="116" align="center">
+          <template #default="{ row }">
+            <AsyncSelect
+              v-model="row.visibility"
+              class="visibility-select"
+              :before-change="(value: number) => handleVisibilityChange(row, value)"
+            >
+              <el-option :value="CONTEST_VISIBILITY.PUBLIC" label="公开" />
+              <el-option :value="CONTEST_VISIBILITY.PASSWORD" label="密码" />
+              <el-option :value="CONTEST_VISIBILITY.PRIVATE" label="私有" />
+            </AsyncSelect>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" fixed="right" width="148" align="center">
+          <template #default="{ row }">
+            <x-flex class="row-actions" :wrap="false" :size="8" justify="center">
+              <el-tooltip content="编辑" placement="top">
+                <el-button link type="primary" icon="Edit" @click="handleUpdate(row)">编辑</el-button>
+              </el-tooltip>
+              <el-tooltip content="管理题目" placement="top">
+                <el-button link type="primary" icon="List" @click="handleManageProblems(row)">管理题目</el-button>
+              </el-tooltip>
+              <el-tooltip content="克隆" placement="top">
+                <el-button link type="primary" icon="CopyDocument" @click="handleClone(row)">克隆</el-button>
+              </el-tooltip>
+              <el-tooltip content="删除" placement="top">
                 <el-button
-                  class="operation-button" 
-                  type="primary" 
-                  size="small" 
-                  text 
-                  :icon="Edit"
-                  @click="handleUpdate(scope.row)"
-                >
-                  编辑
-                </el-button>
-                <el-button
-                  class="operation-button" 
-                  type="info" 
-                  size="small" 
-                  text 
-                  :icon="List"
-                  @click="handleManageProblems(scope.row)"
-                >
-                  管理题目
-                </el-button>
-                <el-button
-                  class="operation-button" 
-                  type="success" 
-                  size="small" 
-                  text 
-                  :icon="CopyDocument"
-                  @click="handleClone(scope.row)"
-                >
-                  克隆
-                </el-button>
-                <el-button
-                  class="operation-button" 
-                  type="danger" 
-                  size="small" 
-                  text 
-                  :icon="Delete"
-                  @click="handleDelete(scope.row)"
+                  link
+                  type="primary"
+                  icon="Delete"
+                  :disabled="pending || loading"
+                  @click="handleDelete(row)"
                 >
                   删除
                 </el-button>
-              </x-flex>
-            </template>
-          </el-table-column>
-        </el-table>
+              </el-tooltip>
+            </x-flex>
+          </template>
+        </el-table-column>
+      </el-table>
 
-        <!-- 分页 -->
-        <x-flex justify="center" style="margin-top: 20px;">
-          <el-pagination 
-            :page-size="queryParams.pageSize" 
-            :current-page="queryParams.pageNo" 
-            :total="total"
-            :page-sizes="[15, 25, 50]" 
-            background 
-            layout="total, sizes, prev, pager, next"
-            @update:current-page="handleCurrentChange" 
-            @update:page-size="handleSizeChange" 
-          />
-        </x-flex>
-      </el-card>
-    </x-flex>
+      <template #footer>
+        <el-pagination
+          v-model:current-page="queryParams.pageNo"
+          v-model:page-size="queryParams.pageSize"
+          class="pagination"
+          :total="total"
+          :page-sizes="[15, 25, 50]"
+          :pager-count="5"
+          background
+          layout="total, sizes, prev, pager, next"
+          @current-change="getList"
+          @size-change="handleQuery"
+        />
+      </template>
+    </el-card>
+
     <CloneContestDialog
       v-model="cloneVisible"
       :source-id="cloneSource.id"
       :title="cloneSource.title"
       @created="getList"
     />
-  </div>
+  </x-flex>
 </template>
 
 <script lang="ts" setup>
+//import
 import modal from '@/plugins/modal';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
-import { type AdminContest } from '@/types/contest';
+import type { AdminContest, ContestPageQuery } from '@/types/contest';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
 import { useLoading } from '@/hooks/async/useLoading';
 import { CONTEST_VISIBILITY, CONTEST_MODE } from '@/constants/contest';
-//import
 import AsyncSelect from '@/components/common/AsyncSelect.vue';
 import CloneContestDialog from '@/components/admin/CloneContestDialog.vue';
 import { ref, onMounted } from 'vue';
 import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus';
-import { Search, Refresh, Plus, Edit, Delete, CopyDocument, List } from '@element-plus/icons-vue';
 import { useRouter } from 'vue-router';
 import { getAdminContestList, deleteContestByIds, updateContestVisibility } from '@/api/contest';
 
@@ -165,27 +159,19 @@ import { getAdminContestList, deleteContestByIds, updateContestVisibility } from
 const router = useRouter();
 const contestList = ref<AdminContest[]>([]);
 const { ids: contestIds, multiple, handleSelectionChange } = useTableSelection((row: AdminContest) => row.id);
-const total = ref<number>(0);
-const { beforeChange: remove } = useAsyncChange();
+const total = ref(0);
+const { pending, beforeChange: remove } = useAsyncChange();
 const { loading, withLoading } = useLoading();
 const cloneVisible = ref(false);
 const cloneSource = ref({ id: 0, title: '' });
-
-//查询参数
 const queryFormRef = ref<FormInstance>();
-const queryParams = ref({
+const queryParams = ref<ContestPageQuery>({
   keyword: null,
   pageNo: 1,
   pageSize: 15,
 });
 
-//生命周期
-onMounted(() => {
-  getList();
-});
-
 //methods
-//查询比赛列表
 const getList = () => withLoading(async () => {
   try {
     const { data } = await getAdminContestList(queryParams.value);
@@ -193,28 +179,16 @@ const getList = () => withLoading(async () => {
     total.value = data.data.total;
   } catch {
     // 请求层已提示查询失败，保留当前列表
-    return;
   }
 });
-//重置查询
+
 const handleQuery = () => {
   queryParams.value.pageNo = 1;
   return getList();
 };
 
 const { resetQuery } = useSearchReset(queryFormRef, queryParams, 15, getList);
-//改变页大小
-const handleSizeChange = (val: number) => {
-  queryParams.value.pageSize = val;
-  getList();
-};
-//改变当前页
-const handleCurrentChange = (val: number) => {
-  queryParams.value.pageNo = val;
-  getList();
-};
 
-//获取赛制模式文本
 const getModeText = (mode: number) => {
   switch (mode) {
     case CONTEST_MODE.ACM: return 'ACM';
@@ -223,7 +197,7 @@ const getModeText = (mode: number) => {
     default: return '未知';
   }
 };
-//获取赛制模式标签类型
+
 const getModeTagType = (mode: number) => {
   switch (mode) {
     case CONTEST_MODE.ACM: return 'primary';
@@ -232,21 +206,21 @@ const getModeTagType = (mode: number) => {
     default: return 'primary';
   }
 };
-//获取比赛状态
-const getContestStatus = (contest: any) => {
+
+const getContestStatus = (contest: AdminContest) => {
   const now = new Date();
   const startTime = new Date(contest.startTime);
   const endTime = new Date(contest.endTime);
   if (now < startTime) {
     return '未开始';
-  } else if (now >= startTime && now < endTime) {
-    return '进行中';
-  } else {
-    return '已结束';
   }
+  if (now < endTime) {
+    return '进行中';
+  }
+  return '已结束';
 };
-//获取状态标签类型
-const getStatusTagType = (contest: any) => {
+
+const getStatusTagType = (contest: AdminContest) => {
   const status = getContestStatus(contest);
   switch (status) {
     case '未开始': return 'info';
@@ -256,7 +230,6 @@ const getStatusTagType = (contest: any) => {
   }
 };
 
-//获取可见性文本
 const getVisibilityText = (visibility: number) => {
   switch (visibility) {
     case CONTEST_VISIBILITY.PUBLIC: return '公开';
@@ -265,44 +238,36 @@ const getVisibilityText = (visibility: number) => {
     default: return '未知';
   }
 };
-//新增比赛
+
 const handleAdd = () => {
   router.push('/admin/contest/add');
 };
-//编辑比赛
-const handleUpdate = (row?: AdminContest) => {
-  const id = row?.id ?? contestIds.value[0];
-  if (!id) {
-    ElMessage.warning('请选择要编辑的比赛');
-    return;
-  }
-  router.push(`/admin/contest/edit/${id}`);
+
+const handleUpdate = (row: AdminContest) => {
+  router.push(`/admin/contest/edit/${row.id}`);
 };
-//管理比赛题目
-const handleManageProblems = (row: any) => {
-  const id = row.id;
-  if (!id) {
-    ElMessage.warning('比赛ID不存在');
-    return;
-  }
-  router.push(`/admin/contest/${id}/problems`);
+
+const handleManageProblems = (row: AdminContest) => {
+  router.push(`/admin/contest/${row.id}/problems`);
 };
-//克隆比赛
-const handleClone = (row: { id: number; title: string }) => {
+
+const handleClone = (row: AdminContest) => {
   cloneSource.value = { id: row.id, title: row.title };
   cloneVisible.value = true;
 };
-//删除比赛
+
 const handleDelete = (row?: AdminContest) => remove(async () => {
   const ids = row ? [row.id] : contestIds.value;
-  if (!ids.length) return false;
-  await modal.confirm(`是否确认删除比赛编号为 "${ids.join(', ')}" 的数据项？`, '删除确认');
+  if (!ids.length) {
+    return false;
+  }
+  await modal.confirm(`是否确认删除比赛编号为 "${ids.join(', ')}" 的数据项？`, '删除确认', '删除');
   const response = await deleteContestByIds(ids);
   ElMessage.success(response.data.msg);
   await getList();
 });
-//请求成功后由异步选择器更新权限
-const handleVisibilityChange = async (row: { id: number; title: string; visibility: number }, newVisibility: number) => {
+
+const handleVisibilityChange = async (row: AdminContest, newVisibility: number) => {
   let password: string | null = null;
   if (newVisibility === CONTEST_VISIBILITY.PASSWORD) {
     const result = await ElMessageBox.prompt(
@@ -314,11 +279,15 @@ const handleVisibilityChange = async (row: { id: number; title: string; visibili
         inputType: 'password',
         inputPlaceholder: '请输入5-20位密码',
         inputValidator: (value: string) => {
-          if (!value || value.trim() === '') return '密码不能为空';
-          if (value.length < 5 || value.length > 20) return '密码长度应为5-20位';
+          if (!value || value.trim() === '') {
+            return '密码不能为空';
+          }
+          if (value.length < 5 || value.length > 20) {
+            return '密码长度应为5-20位';
+          }
           return true;
         },
-      }
+      },
     );
     password = result.value;
   } else {
@@ -330,23 +299,16 @@ const handleVisibilityChange = async (row: { id: number; title: string; visibili
   const response = await updateContestVisibility(row.id, newVisibility, password);
   ElMessage.success(response.data.msg);
 };
+
+onMounted(() => {
+  getList();
+});
 </script>
 
-<style scoped lang="css">
-.contest-management {
-  padding: 24px;
-}
+<style scoped src="@/assets/styles/admin-page.css"></style>
 
-.operation-button {
-  padding: 0px;
-}
-
-:deep(.el-table__header-wrapper th) {
-  word-break: break-word;
-  background-color: var(--ym-table-header);
-  color: var(--ym-table-heading);
-  height: 40px;
-  font-size: 13px;
-  text-align: center;
+<style scoped>
+.visibility-select {
+  width: 88px;
 }
 </style>

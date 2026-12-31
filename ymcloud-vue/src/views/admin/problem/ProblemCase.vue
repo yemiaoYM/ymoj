@@ -1,137 +1,124 @@
 <template>
-  <div class="problem-case-management">
-    <x-flex vertical :size="16">
-      <el-card>
-        <template #header>
-          <!-- 页面标题 -->
-          <x-flex justify="space-between">
-            <span style="font-size: 22px; font-weight: 600; color: var(--ym-link)">
-              测试用例管理
-            </span>
-            <el-button type="primary" :icon="ArrowLeft" @click="handleBack">返回题目列表</el-button>
-          </x-flex>
-        </template>
-        <!-- 操作区域 -->
-        <x-flex :size="10" align="center" style="padding-bottom: 15px;">
-          <input ref="filePicker" type="file" multiple hidden accept=".in,.out" @change="uploadSelection" />
-          <el-button
-            type="primary"
-            :icon="Upload"
-            :loading="uploading"
-            :disabled="loading || !loaded"
-            @click="filePicker?.click()"
-          >
-            上传测试用例
-          </el-button>
-          <el-button
-            type="danger"
-            :icon="Delete"
-            :disabled="multiple || !loaded || loading || uploading"
-            @click="deleteCases(selectedNames)"
-          >
-            批量删除
-          </el-button>
-          <el-button :icon="Refresh" :disabled="loading || uploading" @click="getList">刷新</el-button>
-        </x-flex>
-
-        <div v-if="uploading" class="upload-progress">
-          <div class="upload-progress__status">{{ uploadStatus }}</div>
-          <el-progress :percentage="uploadProgress" :stroke-width="20" :text-inside="true" striped />
-        </div>
-
-        <!-- 上传提示信息 -->
-        <el-alert
-          title="上传提示"
-          type="info"
-          :closable="false"
-          show-icon
-          style="margin-bottom: 15px;"
-        >
-          <p>暂仅支持上传.in和.out文件，必须成对上传（如：1.in 和 1.out）</p>
-          <p>支持同时选择多个文件进行批量上传</p>
-          <p>文件名建议使用数字编号，如：1.in, 1.out, 2.in, 2.out 等</p>
-          <p>文件名也可以是其他命名，比如test01.in, test01.out, test02.in, test02.out 等</p>
-          <p>单个文件大小不能超过50MB，所选文件一起发布</p>
-        </el-alert>
-
-        <!-- 测试用例列表 -->
-        <el-table
-          :data="testCaseList"
-          v-loading="loading"
-          @selection-change="handleSelectionChange"
-          style="width: 100%"
-        >
-          <el-table-column type="selection" width="50" align="center" />
-          <el-table-column label="序号" type="index" width="80" align="center" />
-          <el-table-column label="输入文件" prop="input" min-width="200" align="center">
-            <template #default="scope">
-              <x-flex :size="15" justify="center" align="center">
-                {{ scope.row.name }}.in
-                <el-button
-                  type="primary"
-                  :icon="Download"
-                  @click="handleDownload(scope.row.input.fileId, scope.row.name + '.in')"
-                >
-                  下载输入
-                </el-button>
-              </x-flex>
-            </template>
-          </el-table-column>
-          <el-table-column label="输出文件" prop="output" min-width="200" align="center">
-            <template #default="scope">
-              <x-flex :size="15" justify="center" align="center">
-                {{ scope.row.name }}.out
-                <el-button
-                  type="primary"
-                  :icon="Download"
-                  @click="handleDownload(scope.row.output.fileId, scope.row.name + '.out')"
-                >
-                  下载输出
-                </el-button>
-              </x-flex>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="260" align="center">
-            <!-- 测试用例的删除操作 -->
-            <template #default="scope">
+  <x-flex class="admin-list-page problem-case-management" vertical :size="16">
+    <el-card class="list-card">
+      <template #header>
+        <x-flex align="center" justify="space-between">
+          <el-text tag="b" type="primary" size="large">测试用例</el-text>
+          <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
+            <input ref="filePicker" type="file" multiple hidden accept=".in,.out" @change="uploadSelection" />
+            <el-tooltip content="成对选择 .in / .out（单个 ≤ 50MB）" placement="top">
               <el-button
                 type="primary"
                 plain
-                :icon="View"
-                @click="handlePreview(scope.row)"
+                icon="Upload"
+                :loading="uploading"
+                :disabled="loading || !loaded"
+                @click="filePicker?.click()"
               >
-                查看
+                上传用例
               </el-button>
-              <el-button
-                type="danger"
-                :icon="Delete"
-                :disabled="loading || uploading || !loaded"
-                @click="deleteCases([scope.row.name])"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
-    </x-flex>
+            </el-tooltip>
+            <el-button
+              type="danger"
+              plain
+              icon="Delete"
+              :disabled="multiple || !loaded || loading || uploading"
+              @click="deleteCases(selectedNames)"
+            >
+              删除
+            </el-button>
+            <el-tooltip content="返回题目列表" placement="top">
+              <el-button circle icon="ArrowLeft" @click="handleBack">返回题目列表</el-button>
+            </el-tooltip>
+            <el-tooltip content="刷新" placement="top">
+              <el-button circle icon="Refresh" :disabled="loading || uploading" @click="getList">刷新</el-button>
+            </el-tooltip>
+          </x-flex>
+        </x-flex>
+      </template>
+
+      <div v-if="uploading" class="upload-progress">
+        <el-progress :percentage="uploadProgress" :stroke-width="16" :text-inside="true" striped />
+      </div>
+
+      <el-table
+        v-loading="loading"
+        :data="testCaseList"
+        height="100%"
+        row-key="name"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="48" align="center" />
+        <el-table-column label="序号" type="index" width="72" align="center" />
+        <el-table-column label="测试点" prop="name" min-width="140" show-overflow-tooltip />
+        <el-table-column label="输入文件" min-width="220">
+          <template #default="{ row }">
+            <x-flex class="row-actions" align="center" :size="8" :wrap="false">
+              <span>{{ row.name }}.in</span>
+              <el-text type="info" size="small">{{ formatBytes(row.input.size) }}</el-text>
+              <el-tooltip content="下载输入" placement="top">
+                <el-button
+                  link
+                  type="primary"
+                  icon="Download"
+                  @click="handleDownload(row.input.fileId, `${row.name}.in`)"
+                >
+                  下载输入
+                </el-button>
+              </el-tooltip>
+            </x-flex>
+          </template>
+        </el-table-column>
+        <el-table-column label="输出文件" min-width="220">
+          <template #default="{ row }">
+            <x-flex class="row-actions" align="center" :size="8" :wrap="false">
+              <span>{{ row.name }}.out</span>
+              <el-text type="info" size="small">{{ formatBytes(row.output.size) }}</el-text>
+              <el-tooltip content="下载输出" placement="top">
+                <el-button
+                  link
+                  type="primary"
+                  icon="Download"
+                  @click="handleDownload(row.output.fileId, `${row.name}.out`)"
+                >
+                  下载输出
+                </el-button>
+              </el-tooltip>
+            </x-flex>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" fixed="right" width="96" align="center">
+          <template #default="{ row }">
+            <x-flex class="row-actions" :wrap="false" :size="8" justify="center">
+              <el-tooltip content="查看" placement="top">
+                <el-button link type="primary" icon="View" @click="handlePreview(row)">查看</el-button>
+              </el-tooltip>
+              <el-tooltip content="删除" placement="top">
+                <el-button
+                  link
+                  type="primary"
+                  icon="Delete"
+                  :disabled="loading || uploading || !loaded"
+                  @click="deleteCases([row.name])"
+                >
+                  删除
+                </el-button>
+              </el-tooltip>
+            </x-flex>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
     <el-dialog
       v-model="previewVisible"
-      width="85%"
-      top="5vh"
+      :title="`测试点 ${previewCaseName}`"
+      width="min(1200px, calc(100vw - 32px))"
+      align-center
       destroy-on-close
+      append-to-body
       @closed="handlePreviewClosed"
-      :show-close="false"
     >
-      <template #header>
-        <div class="dialog-header">
-          <h4 style="font-weight: bold;font-size: large">{{previewCaseName}}测试用例内容</h4>
-          <el-button type="danger" @click="previewVisible = false">
-            <el-icon class="el-icon--left"><CircleCloseFilled /></el-icon>
-            Close
-          </el-button>
-        </div>
-      </template>
       <div v-loading="previewLoading" class="case-preview-grid">
         <el-card
           v-for="preview in previewFiles"
@@ -179,7 +166,7 @@
         </el-card>
       </div>
     </el-dialog>
-  </div>
+  </x-flex>
 </template>
 
 <script setup lang="ts">
@@ -189,30 +176,28 @@ import modal from '@/plugins/modal';
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { ArrowLeft, Upload, Delete, Refresh, Download, View, CircleCloseFilled } from '@element-plus/icons-vue';
-import { formatBinaryBytes } from '@/utils/utils';
+import { formatBinaryBytes, formatBytes } from '@/utils/utils';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
 import PlainTextViewer from '@/components/common/PlainTextViewer.vue';
 import type { ProblemCaseInfoVO } from '@/types/problem';
 import { getProblemTestCases, uploadTestCaseFiles, downloadTestCaseFile, deleteTestCaseFiles } from '@/api/problem';
 
-// data
+//data
 const route = useRoute();
 const router = useRouter();
-const problemId = ref<number>(Number(route.params.id));
+const problemId = ref(Number(route.params.id));
 const testCaseList = ref<ProblemCaseInfoVO[]>([]);
 const { loading, withLoading } = useLoading();
-const uploading = ref<boolean>(false);
+const uploading = ref(false);
 const { ids: selectedNames, multiple, handleSelectionChange, clearSelection } =
   useTableSelection((row: ProblemCaseInfoVO) => row.name);
 const filePicker = ref<HTMLInputElement>();
 const version = ref<number | null>(null);
 const loaded = ref(false);
-const uploadProgress = ref<number>(0);
-const uploadStatus = ref<string>('');
-const previewVisible = ref<boolean>(false);
-const previewLoading = ref<boolean>(false);
-const previewCaseName = ref<string>('');
+const uploadProgress = ref(0);
+const previewVisible = ref(false);
+const previewLoading = ref(false);
+const previewCaseName = ref('');
 let previewRequestId = 0;
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
@@ -240,21 +225,25 @@ const createPreviewFile = (kind: PreviewKind, fileName = '', fileId = ''): Previ
   size: 0,
   error: '',
   truncated: false,
-  fullLoading: false
+  fullLoading: false,
 });
 
 const previewFiles = ref<PreviewFileState[]>([
   createPreviewFile('input'),
-  createPreviewFile('output')
+  createPreviewFile('output'),
 ]);
 
-//生命周期
-onMounted(() => {
-  getList();
-});
-
 //methods
-//加载测试用例列表
+const getFileErrorMessage = (error: any, fallbackMessage: string, timeoutMessage = '请求超时') => {
+  if (error?.data?.msg) return error.data.msg;
+  if (error?.response?.data?.msg) return error.response.data.msg;
+  if (error?.code === 'ETIMEDOUT') return timeoutMessage;
+  if (error?.code === 'ECONNABORTED') return '请求已中断';
+  if (error?.code === 'ERR_NETWORK') return '网络连接中断';
+  if (error?.code === 'ERR_BAD_RESPONSE' && error?.response?.status === 200) return '服务响应格式错误';
+  return error?.message || fallbackMessage;
+};
+
 const getList = () => withLoading(async () => {
   loaded.value = false;
   try {
@@ -270,12 +259,17 @@ const getList = () => withLoading(async () => {
 
 const deleteCases = async (names: string[]) => {
   const baseline = version.value;
-  if (baseline === null || names.length === 0) return;
+  if (baseline === null || names.length === 0) {
+    return;
+  }
   const confirmed = await modal.confirm(
-    names.length === 1 ? '确认删除测试点 ' + names[0] + ' 吗？' : '确认删除所选的 ' + names.length + ' 组测试点吗？',
+    names.length === 1 ? `确认删除测试点 ${names[0]} 吗？` : `确认删除所选的 ${names.length} 组测试点吗？`,
     '删除确认',
+    '删除',
   ).then(() => true, () => false);
-  if (!confirmed) return;
+  if (!confirmed) {
+    return;
+  }
   loading.value = true;
   try {
     await deleteTestCaseFiles(problemId.value, baseline, names);
@@ -286,28 +280,25 @@ const deleteCases = async (names: string[]) => {
     await getList();
   }
 };
-//下载单个文件
+
 const handleDownload = (fileId: string, fileName: string) => {
-  downloadTestCaseFile(problemId.value, fileId).then(response=>{
-    const disposition = response.headers["content-disposition"];
+  downloadTestCaseFile(problemId.value, fileId).then(response => {
+    const disposition = response.headers['content-disposition'];
     if (!disposition) {
-      ElMessage.error("文件下载失败");
+      ElMessage.error('文件下载失败');
       return;
     }
-    const blob = new Blob([response.data], {
-      type: "text/plain"
-    });
-    //创建下载链接
+    const blob = new Blob([response.data], { type: 'text/plain' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
-  }).catch((error) => {
-    console.log(error);
+    link.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  }).catch(() => {
+    // 错误已由请求层处理
   });
 };
 
@@ -330,8 +321,8 @@ const handlePreview = async (row: ProblemCaseInfoVO) => {
   const requestId = ++previewRequestId;
   previewCaseName.value = row.name;
   previewFiles.value = [
-    createPreviewFile('input', row.name + '.in', row.input.fileId),
-    createPreviewFile('output', row.name + '.out', row.output.fileId)
+    createPreviewFile('input', `${row.name}.in`, row.input.fileId),
+    createPreviewFile('output', `${row.name}.out`, row.output.fileId),
   ];
   previewVisible.value = true;
   previewLoading.value = true;
@@ -339,7 +330,9 @@ const handlePreview = async (row: ProblemCaseInfoVO) => {
   try {
     await Promise.all(previewFiles.value.map(loadPreviewFile));
   } finally {
-    if (requestId === previewRequestId) previewLoading.value = false;
+    if (requestId === previewRequestId) {
+      previewLoading.value = false;
+    }
   }
 };
 
@@ -349,51 +342,47 @@ const handlePreviewClosed = () => {
 };
 
 const loadFullPreview = async (preview: PreviewFileState) => {
-  if (!preview.blob) return;
+  if (!preview.blob) {
+    return;
+  }
   preview.fullLoading = true;
   try {
     preview.content = await preview.blob.text();
     preview.truncated = false;
-  } catch (error) {
-    console.error(error);
+  } catch {
     ElMessage.error('完整内容加载失败');
   } finally {
     preview.fullLoading = false;
   }
 };
 
-//返回题目列表
 const handleBack = () => {
   router.push('/admin/problem/list');
-};
-const getFileErrorMessage = (error: any, fallbackMessage: string, timeoutMessage = '请求超时') => {
-  if (error?.data?.msg) return error.data.msg;
-  if (error?.response?.data?.msg) return error.response.data.msg;
-  if (error?.code === 'ETIMEDOUT') return timeoutMessage;
-  if (error?.code === 'ECONNABORTED') return '请求已中断';
-  if (error?.code === 'ERR_NETWORK') return '网络连接中断';
-  if (error?.code === 'ERR_BAD_RESPONSE' && error?.response?.status === 200) return '服务响应格式错误';
-  return error?.message || fallbackMessage;
 };
 
 const uploadSelection = async (event: Event) => {
   const picker = event.target as HTMLInputElement;
   const files = Array.from(picker.files ?? []);
   picker.value = '';
-  if (!files.length || !loaded.value || uploading.value) return;
+  if (!files.length || !loaded.value || uploading.value) {
+    return;
+  }
   if (files.some(file => !/\.(in|out)$/.test(file.name) || file.size > MAX_FILE_SIZE)) {
     ElMessage.warning('请选择 50 MB 以内的 .in 和 .out 文件');
     return;
   }
   const form = new FormData();
   files.forEach(file => form.append('file', file));
-  if (version.value !== null) form.append('version', String(version.value));
+  if (version.value !== null) {
+    form.append('version', String(version.value));
+  }
   uploading.value = true;
   uploadProgress.value = 0;
-  uploadStatus.value = '正在上传并发布测试点';
   try {
-    await uploadTestCaseFiles(problemId.value, form, event => {
-      if (event.total) uploadProgress.value = Math.min(99, Math.round(event.loaded / event.total * 100));
+    await uploadTestCaseFiles(problemId.value, form, progressEvent => {
+      if (progressEvent.total) {
+        uploadProgress.value = Math.min(99, Math.round(progressEvent.loaded / progressEvent.total * 100));
+      }
     });
     uploadProgress.value = 100;
     ElMessage.success('测试点已发布');
@@ -404,41 +393,18 @@ const uploadSelection = async (event: Event) => {
     uploading.value = false;
   }
 };
+
+onMounted(() => {
+  getList();
+});
 </script>
 
-<style scoped lang="css">
-.problem-case-management {
-  padding: 24px;
-}
+<style scoped src="@/assets/styles/admin-page.css"></style>
 
-:deep(.el-table__header-wrapper th) {
-  word-break: break-word;
-  background-color: var(--ym-table-header);
-  color: var(--ym-table-heading);
-  height: 40px;
-  font-size: 13px;
-  text-align: center;
-}
-
-:deep(.el-upload) {
-  display: inline-block;
-}
-
+<style scoped>
 .upload-progress {
-  margin-bottom: 15px;
-}
-
-.upload-progress__status {
-  margin-bottom: 6px;
-  color: var(--ym-regular-text);
-  font-size: 13px;
-}
-
-.dialog-header {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  gap: 16px;
+  flex: none;
+  margin-bottom: 12px;
 }
 
 .case-preview-grid {
@@ -509,14 +475,5 @@ const uploadSelection = async (event: Event) => {
   .case-preview-card {
     height: 380px;
   }
-}
-
-:deep(.el-alert__content) {
-  padding-left: 8px;
-}
-
-:deep(.el-alert__content p) {
-  margin: 4px 0;
-  font-size: 13px;
 }
 </style>

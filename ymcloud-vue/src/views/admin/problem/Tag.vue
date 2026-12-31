@@ -1,90 +1,131 @@
 <template>
-  <div class="tag-management">
-    <el-card shadow="never">
-      <x-flex justify="space-between" align="center" :size="16">
-        <div>
-          <h2 class="page-title">标签管理</h2>
-          <el-text type="info">共 {{ tagCount }} 个标签 · {{ classifications.length }} 个分类，点击标签可编辑</el-text>
-        </div>
-        <x-flex class="tag-actions" align="center" :size="8">
-          <el-button :icon="Refresh" :loading="loading" :disabled="buttonLoading" @click="getList">刷新</el-button>
-          <el-button :icon="FolderAdd" :disabled="buttonLoading" @click="onOpenClassification()">添加分类</el-button>
-          <el-button type="primary" :icon="Plus" :disabled="buttonLoading" @click="onOpenTag()">添加标签</el-button>
+  <x-flex class="admin-page tag-management" vertical :size="16">
+    <el-card class="filter-card">
+      <template #header>
+        <el-text tag="b" type="primary" size="large">筛选条件</el-text>
+      </template>
+      <el-form class="filter-form" label-width="auto" @submit.prevent>
+        <x-flex align="center" :size="[20, 12]">
+          <el-form-item label="关键词">
+            <el-input v-model="search" placeholder="标签或分类名称" clearable />
+          </el-form-item>
+          <x-flex class="filter-actions" :size="8" :wrap="false">
+            <el-button icon="Refresh" :disabled="!search" @click="search = ''">重置</el-button>
+          </x-flex>
         </x-flex>
-      </x-flex>
-      <el-input
-        class="tag-search"
-        placeholder="搜索标签或分类"
-        clearable
-        aria-label="搜索标签或分类"
-        v-model="search"
-        :prefix-icon="Search"
-      />
+      </el-form>
     </el-card>
 
-    <el-alert v-if="loadFailed" title="标签列表加载失败，已显示的数据可能不是最新内容，请刷新重试。" type="error" show-icon :closable="false" />
-    <div class="tag-groups" v-loading="loading">
-      <el-empty v-if="loaded && !loadFailed && !filteredGroups.length" :description="search ? '没有匹配的标签或分类' : '暂无标签，点击「添加标签」开始整理题库'" />
-      <el-card
-        v-for="group in filteredGroups"
-        :key="group.classification?.id ?? 'unclassified'"
-        shadow="never"
-      >
-        <template #header>
-          <x-flex justify="space-between" align="center" :size="12">
+    <el-card v-loading="loading">
+      <template #header>
+        <x-flex align="center" justify="space-between">
+          <el-text tag="b" type="primary" size="large">标签列表</el-text>
+          <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
+            <el-button plain icon="FolderAdd" :disabled="buttonLoading" @click="onOpenClassification()">
+              添加分类
+            </el-button>
+            <el-button type="primary" plain icon="Plus" :disabled="buttonLoading" @click="onOpenTag()">
+              添加标签
+            </el-button>
+            <el-tooltip content="刷新" placement="top">
+              <el-button circle icon="Refresh" :disabled="loading || buttonLoading" @click="getList">
+                刷新
+              </el-button>
+            </el-tooltip>
+          </x-flex>
+        </x-flex>
+      </template>
+
+      <div class="tag-groups">
+        <el-empty
+          v-if="loaded && !filteredGroups.length"
+          :description="search ? '没有匹配的标签或分类' : '暂无标签'"
+        />
+        <div
+          v-for="group in filteredGroups"
+          :key="group.classification?.id ?? 'unclassified'"
+          class="tag-group"
+        >
+          <x-flex class="tag-group-header" align="center" justify="space-between" :size="12">
             <x-flex align="center" :size="8">
               <el-icon><Folder /></el-icon>
               <strong>{{ group.classification?.name || '未分类' }}</strong>
-              <el-tag type="info" size="small" round>{{ group.tagList.length }} 个标签</el-tag>
-              <el-text v-if="group.classification" type="info" size="small">排序 {{ group.classification.priority }}</el-text>
+              <el-tag type="info" size="small" round>{{ group.tagList.length }}</el-tag>
             </x-flex>
-            <x-flex v-if="group.classification" class="tag-actions" align="center" :size="4">
-              <el-button text size="small" :icon="Edit" :disabled="buttonLoading" @click="onOpenClassification(group.classification)">编辑分类</el-button>
-              <el-button text type="danger" size="small" :icon="Delete" :disabled="buttonLoading" @click="onDeleteClassification(group.classification)">删除分类</el-button>
+            <x-flex class="row-actions" align="center" :size="8" :wrap="false">
+              <el-tooltip content="添加标签" placement="top">
+                <el-button
+                  link
+                  type="primary"
+                  icon="Plus"
+                  :disabled="buttonLoading"
+                  @click="onOpenTag(null, group.classification)"
+                >
+                  添加标签
+                </el-button>
+              </el-tooltip>
+              <el-tooltip v-if="group.classification" content="编辑分类" placement="top">
+                <el-button
+                  link
+                  type="primary"
+                  icon="Edit"
+                  :disabled="buttonLoading"
+                  @click="onOpenClassification(group.classification)"
+                >
+                  编辑分类
+                </el-button>
+              </el-tooltip>
+              <el-tooltip v-if="group.classification" content="删除分类" placement="top">
+                <el-button
+                  link
+                  type="primary"
+                  icon="Delete"
+                  :disabled="buttonLoading"
+                  @click="onDeleteClassification(group.classification)"
+                >
+                  删除分类
+                </el-button>
+              </el-tooltip>
             </x-flex>
           </x-flex>
-        </template>
-        <x-flex align="center" :size="8">
-          <el-tag
-            v-for="item in group.tagList"
-            :key="item.id"
-            class="editable-tag"
-            effect="dark"
-            size="default"
-            :color="item.color"
-            :closable="!buttonLoading"
-            role="button"
-            :tabindex="!buttonLoading ? 0 : undefined"
-            :aria-label="'编辑标签：' + item.name"
-            @click="onOpenTag(item)"
-            @keydown.enter.prevent="onOpenTag(item)"
-            @keydown.space.prevent="onOpenTag(item)"
-            @close.stop="onDeleteTag(item)"
-          >{{ item.name }}</el-tag>
-          <el-button
-            size="small"
-            type="primary"
-            plain
-            :icon="Plus"
-            :disabled="buttonLoading"
-            @click="onOpenTag(null, group.classification)"
-          >添加标签</el-button>
-          <el-text v-if="!group.tagList.length" type="info" size="small">此分类暂无标签</el-text>
-        </x-flex>
-      </el-card>
-    </div>
+
+          <x-flex align="center" :size="8">
+            <el-tag
+              v-for="item in group.tagList"
+              :key="item.id"
+              class="editable-tag"
+              effect="dark"
+              size="default"
+              :color="item.color"
+              :closable="!buttonLoading"
+              role="button"
+              :tabindex="!buttonLoading ? 0 : undefined"
+              :aria-label="'编辑标签：' + item.name"
+              @click="onOpenTag(item)"
+              @keydown.enter.prevent="onOpenTag(item)"
+              @keydown.space.prevent="onOpenTag(item)"
+              @close.stop="onDeleteTag(item)"
+            >
+              {{ item.name }}
+            </el-tag>
+          </x-flex>
+        </div>
+      </div>
+    </el-card>
 
     <el-dialog
-      width="min(440px, calc(100vw - 32px))"
       v-model="tagDialogOpen"
+      width="min(440px, calc(100vw - 32px))"
+      align-center
       :title="tag.id === null ? '添加标签' : '编辑标签'"
       :close-on-click-modal="false"
       :close-on-press-escape="!buttonLoading"
       :show-close="!buttonLoading"
+      append-to-body
     >
       <el-form ref="tagFormRef" label-width="88px" :model="tag" :rules="tagRules" :disabled="buttonLoading">
         <el-form-item label="标签名称" prop="name">
-          <el-input placeholder="1～20 个字符" maxlength="20" show-word-limit v-model="tag.name" />
+          <el-input v-model="tag.name" placeholder="1～20 个字符" maxlength="20" show-word-limit />
         </el-form-item>
         <el-form-item label="标签颜色" prop="color">
           <x-flex align="center" :size="12">
@@ -93,7 +134,7 @@
           </x-flex>
         </el-form-item>
         <el-form-item label="所属分类">
-          <el-select placeholder="未分类" clearable v-model="tag.parentId" :value-on-clear="null">
+          <el-select v-model="tag.parentId" class="full-width" placeholder="未分类" clearable :value-on-clear="null">
             <el-option v-for="item in classifications" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -105,36 +146,49 @@
     </el-dialog>
 
     <el-dialog
-      width="min(440px, calc(100vw - 32px))"
       v-model="classificationDialogOpen"
+      width="min(440px, calc(100vw - 32px))"
+      align-center
       :title="classification.id === null ? '添加分类' : '编辑分类'"
       :close-on-click-modal="false"
       :close-on-press-escape="!buttonLoading"
       :show-close="!buttonLoading"
+      append-to-body
     >
-      <el-form ref="classificationFormRef" label-width="88px" :model="classification" :rules="classificationRules" :disabled="buttonLoading">
+      <el-form
+        ref="classificationFormRef"
+        label-width="88px"
+        :model="classification"
+        :rules="classificationRules"
+        :disabled="buttonLoading"
+      >
         <el-form-item label="分类名称" prop="name">
-          <el-input placeholder="1～30 个字符" maxlength="30" show-word-limit v-model="classification.name" />
+          <el-input v-model="classification.name" placeholder="1～30 个字符" maxlength="30" show-word-limit />
         </el-form-item>
         <el-form-item label="排序权重" prop="priority">
-          <el-input-number controls-position="right" v-model="classification.priority" :min="1" :max="999" :precision="0" />
+          <el-input-number
+            v-model="classification.priority"
+            controls-position="right"
+            :min="1"
+            :max="999"
+            :precision="0"
+          />
         </el-form-item>
-        <el-text type="info" size="small">数值越小越靠前。删除分类后，标签会移至「未分类」。</el-text>
       </el-form>
       <template #footer>
         <el-button :disabled="buttonLoading" @click="onCloseClassification">取消</el-button>
         <el-button type="primary" :loading="buttonLoading" @click="onSaveClassification">保存</el-button>
       </template>
     </el-dialog>
-  </div>
+  </x-flex>
 </template>
 
 <script setup lang="ts">
+//import
 import { useLoading } from '@/hooks/async/useLoading';
 import modal from '@/plugins/modal';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
-import { Plus, Edit, Delete, Folder, FolderAdd, Refresh, Search } from '@element-plus/icons-vue';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
 import type {
   Tag,
@@ -153,12 +207,12 @@ import {
   deleteAdminTagClassification,
 } from '@/api/problem/tag';
 
+//data
 const groups = ref<TagsWithClassification[]>([]);
 const classifications = computed(() => groups.value.flatMap(group => group.classification ? [group.classification] : []));
 const search = ref('');
 const { loading, withLoading } = useLoading();
 const loaded = ref(false);
-const loadFailed = ref(false);
 const { pending: buttonLoading, beforeChange: runAction } = useAsyncChange();
 const tagDialogOpen = ref(false);
 const classificationDialogOpen = ref(false);
@@ -167,14 +221,23 @@ const classificationFormRef = ref<FormInstance>();
 const tag = reactive<TagDTO & { id: number | null }>({ id: null, name: '', color: '#409eff', parentId: null });
 const classification = reactive<TagClassificationDTO & { id: number | null }>({ id: null, name: '', priority: 1 });
 const tagRules: FormRules<TagDTO> = {
-  name: [{ required: true, whitespace: true, message: '请输入标签名称', trigger: 'blur' }, { max: 20, message: '名称最多20个字符', trigger: 'blur' }],
-  color: [{ required: true, pattern: /^#[0-9a-fA-F]{6}$/, message: '请选择有效的标签颜色', trigger: 'change' }]
+  name: [
+    { required: true, whitespace: true, message: '请输入标签名称', trigger: 'blur' },
+    { max: 20, message: '名称最多20个字符', trigger: 'blur' },
+  ],
+  color: [
+    { required: true, pattern: /^#[0-9a-fA-F]{6}$/, message: '请选择有效的标签颜色', trigger: 'change' },
+  ],
 };
 const classificationRules: FormRules<TagClassificationDTO> = {
-  name: [{ required: true, whitespace: true, message: '请输入分类名称', trigger: 'blur' }, { max: 30, message: '名称最多30个字符', trigger: 'blur' }],
-  priority: [{ required: true, type: 'integer', min: 1, max: 999, message: '请输入1～999的整数', trigger: 'change' }]
+  name: [
+    { required: true, whitespace: true, message: '请输入分类名称', trigger: 'blur' },
+    { max: 30, message: '名称最多30个字符', trigger: 'blur' },
+  ],
+  priority: [
+    { required: true, type: 'integer', min: 1, max: 999, message: '请输入1～999的整数', trigger: 'change' },
+  ],
 };
-const tagCount = computed(() => groups.value.reduce((count, group) => count + group.tagList.length, 0));
 const filteredGroups = computed(() => {
   const keyword = search.value.trim().toLocaleLowerCase();
   if (!keyword) {
@@ -184,19 +247,19 @@ const filteredGroups = computed(() => {
     ...group,
     tagList: (group.classification?.name || '未分类').toLocaleLowerCase().includes(keyword)
       ? group.tagList
-      : group.tagList.filter(item => item.name.toLocaleLowerCase().includes(keyword))
+      : group.tagList.filter(item => item.name.toLocaleLowerCase().includes(keyword)),
   })).filter(group => group.tagList.length || (group.classification?.name || '未分类').toLocaleLowerCase().includes(keyword));
 });
 let disposed = false;
 
+//methods
 const getList = () => withLoading(async () => {
-  loadFailed.value = false;
   try {
     const tagsResponse = await getAdminTagsAndClassifications();
     groups.value = tagsResponse.data.data;
     loaded.value = true;
   } catch {
-    loadFailed.value = true;
+    // 请求层已提示查询失败，保留当前列表
   }
 });
 
@@ -204,9 +267,12 @@ async function onOpenTag(value: Tag | null = null, parent: TagClassification | n
   if (buttonLoading.value) {
     return;
   }
-  Object.assign(tag, value
-    ? { id: value.id, name: value.name, color: value.color, parentId: value.parentId }
-    : { id: null, name: '', color: '#409eff', parentId: parent?.id ?? null });
+  Object.assign(
+    tag,
+    value
+      ? { id: value.id, name: value.name, color: value.color, parentId: value.parentId }
+      : { id: null, name: '', color: '#409eff', parentId: parent?.id ?? null },
+  );
   tagDialogOpen.value = true;
   await nextTick();
   tagFormRef.value?.clearValidate();
@@ -279,9 +345,10 @@ async function handleDelete(kind: 'tag' | 'classification', value: Tag | TagClas
   await runAction(async () => {
     await modal.confirm(
       kind === 'tag'
-        ? '确认删除标签「' + value.name + '」？关联题目将取消此标签。'
-        : '确认删除分类「' + value.name + '」？标签将保留并移至未分类。',
-      '删除确认', '删除',
+        ? `确认删除标签「${value.name}」？关联题目将取消此标签。`
+        : `确认删除分类「${value.name}」？标签将保留并移至未分类。`,
+      '删除确认',
+      '删除',
     );
     if (disposed) {
       return false;
@@ -308,48 +375,47 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<style scoped src="@/assets/styles/admin-page.css"></style>
+
 <style scoped>
-.tag-management,
 .tag-groups {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-.tag-management {
-  padding: 16px;
-}
-.tag-groups {
   min-height: 120px;
 }
-.page-title {
-  margin: 0 0 8px;
-  font-size: 18px;
-  color: var(--el-text-color-primary);
+
+.tag-group {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
 }
-.tag-search {
-  max-width: 360px;
-  margin-top: 16px;
+
+.tag-group:first-child {
+  padding-top: 0;
 }
-.tag-actions :deep(.el-button + .el-button) {
-  /* x-flex 已提供间距，避免按钮默认外边距造成换行后左侧错位。 */
-  margin-left: 0;
+
+.tag-group:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
 }
+
+.tag-group-header {
+  margin-bottom: 12px;
+}
+
 .editable-tag {
   margin: 0;
 }
+
 .editable-tag[role='button'] {
   cursor: pointer;
 }
+
 .editable-tag:focus-visible {
   outline: 2px solid var(--el-color-primary);
   outline-offset: 2px;
 }
-@media (max-width: 767px) {
-  .tag-management {
-    padding: 12px;
-  }
-  .tag-search {
-    max-width: none;
-  }
+
+.full-width {
+  width: 100%;
 }
 </style>

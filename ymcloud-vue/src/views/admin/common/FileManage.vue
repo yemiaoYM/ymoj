@@ -232,9 +232,13 @@ const businessTypesByCode = Object.fromEntries(
 
 //methods
 const getList = () => withLoading(async () => {
+  try {
     const response = await getAdminFiles(queryParams.value);
     fileList.value = response.data.data.records;
     total.value = response.data.data.total;
+  } catch {
+    // 请求层已提示查询失败，保留当前列表
+  }
 });
 
 const handleQuery = () => {
@@ -316,83 +320,14 @@ onMounted(()=>{
 });
 </script>
 
+<style scoped src="@/assets/styles/admin-page.css"></style>
+
 <style scoped>
-.file-management {
-  height: 100%;
-  box-sizing: border-box;
-  padding: 16px;
-}
-
-.filter-card {
-  flex: none;
-}
-
-.list-card {
-  flex: 1;
-  display: grid;
-  grid-template-rows: auto minmax(8rem, 1fr) auto;
-  min-height: min-content;
-}
-
-.list-card :deep(.el-card__body) {
-  contain: size;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.filter-select {
-  width: 140px;
-}
-
-.filter-form :deep(.el-form-item) {
-  margin-bottom: 0;
-}
-
-.filter-actions,
-.list-actions {
-  margin-inline-start: auto;
-}
-
-.file-management .x-flex > .el-button + .el-button {
-  margin-left: 0;
-}
-
-.row-actions :deep(.el-button > span),
-.list-actions :deep(.el-button.is-circle > span) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.pagination {
-  justify-content: safe flex-end;
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-
 .form-tip {
   width: 100%;
   margin-top: 6px;
   color: var(--el-text-color-secondary);
   font-size: 13px;
   line-height: 22px;
-}
-
-@media (max-width: 768px) {
-  .file-management {
-    padding: 12px;
-  }
-
-  .filter-form :deep(.el-form-item) {
-    width: 100%;
-  }
-
-  .filter-select {
-    width: 100%;
-  }
 }
 </style>

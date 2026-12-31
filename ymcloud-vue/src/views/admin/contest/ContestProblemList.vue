@@ -1,130 +1,129 @@
 <template>
-  <div class="contest-problem-management">
-    <x-flex vertical :size="16">
-      <el-card>
-        <template #header>
-          <span style="font-size: 18px; font-weight: 600; color: var(--ym-link);">
-            比赛题目管理
-          </span>
-        </template>
-
-        <!-- 操作区域 -->
-        <x-flex align="center" style="padding-bottom: 15px;" :size="10">
-          <el-button
-            plain
-            type="primary"
-            :icon="Plus"
-            :disabled="structureLocked || loading || buttonLoading || contestProblemList.length >= 15"
-            :loading="problemSearchLoading"
-            @click="handleAddProblem"
-          >
-            添加题目
-          </el-button>
-          <el-button
-            plain
-            type="primary"
-            :icon="Sort"
-            :disabled="structureLocked || loading || buttonLoading || contestProblemList.length < 2"
-            @click="onOpenOrder"
-          >调整顺序</el-button>
-          <el-button
-            plain
-            type="danger"
-            :icon="Delete"
-            :disabled="structureLocked || multiple || buttonLoading"
-            @click="handleDeleteProblem()"
-          >
-            移除选中题目
-          </el-button>
+  <x-flex class="admin-list-page contest-problem-management" vertical :size="16">
+    <el-card class="list-card">
+      <template #header>
+        <x-flex align="center" justify="space-between">
+          <x-flex align="center" :size="10">
+            <el-text tag="b" type="primary" size="large">比赛题目</el-text>
+            <el-tag v-if="!loading && structureLocked" type="info" effect="plain">结构已锁定</el-tag>
+          </x-flex>
+          <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
+            <el-button
+              type="primary"
+              plain
+              icon="Plus"
+              :disabled="structureLocked || loading || buttonLoading || contestProblemList.length >= 15"
+              :loading="problemSearchLoading"
+              @click="handleAddProblem"
+            >
+              添加题目
+            </el-button>
+            <el-button
+              plain
+              icon="Sort"
+              :disabled="structureLocked || loading || buttonLoading || contestProblemList.length < 2"
+              @click="onOpenOrder"
+            >
+              调整顺序
+            </el-button>
+            <el-button
+              type="danger"
+              plain
+              icon="Delete"
+              :disabled="structureLocked || multiple || loading || buttonLoading"
+              @click="handleDeleteProblem()"
+            >
+              移除
+            </el-button>
+            <el-tooltip content="返回比赛列表" placement="top">
+              <el-button circle icon="ArrowLeft" @click="handleBack">返回比赛列表</el-button>
+            </el-tooltip>
+            <el-tooltip content="刷新" placement="top">
+              <el-button circle icon="Refresh" :disabled="loading" @click="getList">刷新</el-button>
+            </el-tooltip>
+          </x-flex>
         </x-flex>
+      </template>
 
-        <el-text v-if="structureLocked" type="info">比赛结构已锁定：可纠正题面及展示信息，不可增删题目、排序或修改题号。</el-text>
-
-        <!-- 题目列表 -->
-        <el-table
-          :data="contestProblemList"
-          v-loading="loading"
-          @selection-change="handleSelectionChange"
-        >
-          <el-table-column type="selection" width="50" align="center" />
-          <el-table-column label="ID" prop="id" width="100" align="center" />
-          <el-table-column label="原题显示" min-width="150" align="center" show-overflow-tooltip>
-            <template #default="scope">
-              <x-flex vertical style="font-family: Consolas;" :size="8">
-                <span>展示ID: {{ scope.row.problemDisplayId }}</span>
-                <span>标题: {{ scope.row.problemDisplayTitle }}</span>
-              </x-flex>
-            </template>
-          </el-table-column>
-          <el-table-column label="比赛显示" min-width="150" align="center" show-overflow-tooltip>
-            <template #default="scope">
-              <x-flex vertical style="font-family: Consolas;" :size="8">
-                <span>展示ID: {{ scope.row.displayId }}</span>
-                <span>标题: {{ scope.row.displayTitle }}</span>
-                <x-flex align="center" justify="center">
-                  气球颜色: <el-icon :size="30" :color="scope.row.color"><component :is="Balloon" /></el-icon>
-                </x-flex>
-              </x-flex>
-            </template>
-          </el-table-column>
-          <el-table-column label="作者" prop="authorUsername" width="180" align="center" />
-          <el-table-column label="操作" width="200" align="center">
-            <template #default="scope">
-              <x-flex :size="5" justify="center">
+      <el-table
+        v-loading="loading"
+        :data="contestProblemList"
+        height="100%"
+        row-key="id"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="48" align="center" />
+        <el-table-column label="题号" width="84" align="center">
+          <template #default="{ row }">
+            <el-tag effect="dark">{{ row.displayId }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="比赛标题" prop="displayTitle" min-width="200" show-overflow-tooltip />
+        <el-table-column label="原题号" prop="problemDisplayId" min-width="116" show-overflow-tooltip />
+        <el-table-column label="原题标题" prop="problemDisplayTitle" min-width="200" show-overflow-tooltip />
+        <el-table-column label="气球" width="84" align="center">
+          <template #default="{ row }">
+            <el-icon :size="24" :color="row.color || undefined"><Balloon /></el-icon>
+          </template>
+        </el-table-column>
+        <el-table-column label="作者" prop="authorUsername" min-width="116" show-overflow-tooltip />
+        <el-table-column label="操作" fixed="right" width="96" align="center">
+          <template #default="{ row }">
+            <x-flex class="row-actions" :wrap="false" :size="8" justify="center">
+              <el-tooltip content="编辑" placement="top">
                 <el-button
-                  class="operation-button"
+                  link
                   type="primary"
-                  size="small"
-                  text
-                  :icon="Edit"
-                  @click="handleEditProblem(scope.row)"
+                  icon="Edit"
+                  :disabled="buttonLoading"
+                  @click="handleEditProblem(row)"
                 >
                   编辑
                 </el-button>
+              </el-tooltip>
+              <el-tooltip content="移除" placement="top">
                 <el-button
-                  class="operation-button"
-                  type="danger"
-                  size="small"
-                  text
-                  :icon="Delete"
-                  :disabled="structureLocked || buttonLoading"
-                  @click="handleDeleteProblem(scope.row)"
+                  link
+                  type="primary"
+                  icon="Delete"
+                  :disabled="structureLocked || buttonLoading || loading"
+                  @click="handleDeleteProblem(row)"
                 >
                   移除
                 </el-button>
-              </x-flex>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
-    </x-flex>
+              </el-tooltip>
+            </x-flex>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
 
-    <!-- 添加题目对话框 -->
     <el-dialog
+      v-model="addProblemDialogVisible"
       title="添加题目"
       width="min(1120px, calc(100vw - 32px))"
-      top="4vh"
-      v-model="addProblemDialogVisible"
+      align-center
       :close-on-click-modal="false"
       :close-on-press-escape="!buttonLoading"
       :show-close="!buttonLoading"
+      append-to-body
     >
       <x-flex vertical :size="16">
         <x-flex align="center" :size="12">
           <el-input
+            v-model="problemSearchParams.keyword"
             class="problem-keyword"
             clearable
             placeholder="题目标题或题号"
-            v-model="problemSearchParams.keyword"
-            :prefix-icon="Search"
+            prefix-icon="Search"
             @keyup.enter="searchProblems(1)"
           />
           <el-select
+            v-model="problemSearchParams.difficulty"
             class="problem-difficulty"
             placeholder="全部难度"
             clearable
             aria-label="难度"
-            v-model="problemSearchParams.difficulty"
           >
             <el-option
               v-for="item in PROBLEM_DIFFICULTIES"
@@ -133,15 +132,15 @@
               :value="item.value"
             />
           </el-select>
-          <el-button type="primary" :icon="Search" @click="searchProblems(1)">搜索</el-button>
+          <el-button type="primary" icon="Search" @click="searchProblems(1)">搜索</el-button>
         </x-flex>
         <x-flex class="problem-selection" :size="16" :wrap="false">
-          <!-- 题目选择表格 -->
           <el-table
+            v-loading="problemSearchLoading"
             class="available-problems"
             height="var(--problem-table-height)"
             :data="availableProblems"
-            v-loading="problemSearchLoading"
+            row-key="id"
           >
             <el-table-column width="46" align="center">
               <template #default="{ row }">
@@ -153,19 +152,20 @@
                 />
               </template>
             </el-table-column>
-            <el-table-column label="题目ID" prop="problemId" width="120" align="center" />
+            <el-table-column label="展示 ID" prop="problemId" width="120" show-overflow-tooltip />
             <el-table-column label="标题" prop="title" min-width="200" show-overflow-tooltip />
-            <el-table-column label="难度" width="100" align="center">
-              <template #default="scope">
+            <el-table-column label="难度" width="96" align="center">
+              <template #default="{ row }">
                 <el-tag
-                  size="large"
+                  v-if="difficultyByValue[row.difficulty]"
                   effect="dark"
-                  round
-                  :type="PROBLEM_DIFFICULTIES.find(item => item.value === scope.row.difficulty)?.type"
-                >{{ PROBLEM_DIFFICULTIES.find(item => item.value === scope.row.difficulty)?.label }}</el-tag>
+                  :type="difficultyByValue[row.difficulty].type"
+                >
+                  {{ difficultyByValue[row.difficulty].label }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="作者" prop="authorUsername" width="120" align="center" />
+            <el-table-column label="作者" prop="authorUsername" width="120" show-overflow-tooltip />
           </el-table>
           <x-flex class="selected-problems" vertical :size="12">
             <el-text>已选题目 ({{ selectedProblems.length }})</el-text>
@@ -174,12 +174,13 @@
                 <el-tag
                   v-for="problem in selectedProblems"
                   :key="problem.id"
-                  size="large"
                   effect="dark"
                   closable
                   disable-transitions
                   @close="onSelectProblem(problem, false)"
-                >{{ problem.problemId }} · {{ problem.title }}</el-tag>
+                >
+                  {{ problem.problemId }} · {{ problem.title }}
+                </el-tag>
               </x-flex>
             </el-scrollbar>
           </x-flex>
@@ -196,29 +197,32 @@
             :pager-count="5"
             @update:current-page="searchProblems"
           />
-          <x-flex :size="10">
+          <x-flex :size="8">
             <el-button :disabled="buttonLoading" @click="addProblemDialogVisible = false">取消</el-button>
             <el-button
               type="primary"
               :disabled="problemIds.length === 0 || selectedProblems.length > remainingSlots"
               :loading="buttonLoading"
               @click="confirmAddProblems"
-            >添加</el-button>
+            >
+              添加
+            </el-button>
           </x-flex>
         </x-flex>
       </template>
     </el-dialog>
 
     <el-dialog
-      title="调整顺序"
-      width="min(560px, calc(100vw - 32px))"
       v-model="orderDialogVisible"
+      title="调整顺序"
+      width="min(520px, calc(100vw - 32px))"
+      align-center
       :close-on-click-modal="false"
       :close-on-press-escape="!buttonLoading"
       :show-close="!buttonLoading"
+      append-to-body
     >
-      <el-text type="info">保存后按当前顺序分配 A、B、C…展示 ID</el-text>
-      <el-scrollbar class="order-list" max-height="55vh">
+      <el-scrollbar max-height="55vh">
         <x-flex
           v-for="(problem, index) in orderedProblems"
           :key="problem.id"
@@ -226,17 +230,17 @@
           align="center"
           :wrap="false"
         >
-          <el-tag size="large" effect="dark">{{ String.fromCharCode(65 + index) }}</el-tag>
+          <el-tag effect="dark">{{ String.fromCharCode(65 + index) }}</el-tag>
           <span class="order-title">{{ problem.displayTitle }}</span>
           <el-button
             aria-label="上移"
-            :icon="ArrowUp"
+            icon="ArrowUp"
             :disabled="index === 0 || buttonLoading"
             @click="onMoveProblem(index, -1)"
           />
           <el-button
             aria-label="下移"
-            :icon="ArrowDown"
+            icon="ArrowDown"
             :disabled="index === orderedProblems.length - 1 || buttonLoading"
             @click="onMoveProblem(index, 1)"
           />
@@ -248,39 +252,39 @@
       </template>
     </el-dialog>
 
-    <!-- 编辑题目信息对话框 -->
     <el-dialog
-      title="编辑比赛题目信息"
-      width="min(520px, calc(100vw - 32px))"
       v-model="editProblemDialogVisible"
+      title="编辑比赛题目"
+      width="min(480px, calc(100vw - 32px))"
+      align-center
       :close-on-click-modal="false"
       :close-on-press-escape="!buttonLoading"
       :show-close="!buttonLoading"
+      append-to-body
     >
-      <el-form ref="editFormRef" label-width="80px" :model="editingProblem" :rules="editProblemRules">
+      <el-form
+        ref="editFormRef"
+        label-width="80px"
+        :model="editingProblem"
+        :rules="editProblemRules"
+        :disabled="buttonLoading"
+      >
         <el-form-item label="题目标题" prop="displayTitle">
-          <el-input placeholder="在比赛中显示的题目标题" v-model="editingProblem.displayTitle" />
+          <el-input v-model="editingProblem.displayTitle" placeholder="在比赛中显示的题目标题" />
         </el-form-item>
         <el-form-item label="气球颜色" prop="color">
           <x-flex align="center" :size="12">
             <el-color-picker v-model="editingProblem.color" />
-            <el-input placeholder="#ff4757" style="width: 120px;" v-model="editingProblem.color" />
+            <el-input v-model="editingProblem.color" class="color-input" placeholder="#ff4757" />
           </x-flex>
         </el-form-item>
       </el-form>
-
       <template #footer>
-        <span class="dialog-footer">
-          <el-button :disabled="buttonLoading" @click="editProblemDialogVisible = false">取消</el-button>
-          <el-button
-            type="primary"
-            :loading="buttonLoading"
-            @click="confirmEditProblem"
-          >保存</el-button>
-        </span>
+        <el-button :disabled="buttonLoading" @click="editProblemDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="buttonLoading" @click="confirmEditProblem">保存</el-button>
       </template>
     </el-dialog>
-  </div>
+  </x-flex>
 </template>
 
 <script setup lang="ts">
@@ -303,20 +307,22 @@ import {
   removeContestProblems,
   reorderContestProblems,
 } from '@/api/contest';
-import { Plus, Edit, Delete, Sort, ArrowUp, ArrowDown, Search } from '@element-plus/icons-vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
 import { Balloon } from '@vicons/ionicons5';
 
 //data
 const route = useRoute();
-const contestId = ref<number>(0);
+const router = useRouter();
+const contestId = ref(0);
 const contestProblemList = ref<AdminContestProblemVO[]>([]);
 const { ids: contestProblemIds, multiple, handleSelectionChange } = useTableSelection((row: AdminContestProblemVO) => row.id);
 const { loading, withLoading } = useLoading();
 const structureLocked = ref(true);
-//添加题目相关
-const addProblemDialogVisible = ref<boolean>(false);
+const difficultyByValue = Object.fromEntries(
+  PROBLEM_DIFFICULTIES.map(item => [item.value, item]),
+);
+const addProblemDialogVisible = ref(false);
 const availableProblems = ref<AdminProblemVO[]>([]);
 const selectedProblems = ref<AdminProblemVO[]>([]);
 const problemIds = computed(() => selectedProblems.value.map(problem => problem.id));
@@ -324,10 +330,9 @@ const remainingSlots = computed(() => Math.max(0, 15 - contestProblemList.value.
 const { pending: buttonLoading, beforeChange: runAction } = useAsyncChange();
 const orderDialogVisible = ref(false);
 const orderedProblems = ref<AdminContestProblemVO[]>([]);
-const problemSearchLoading = ref<boolean>(false);
-const problemSearchTotal = ref<number>(0);
-//编辑题目相关
-const editProblemDialogVisible = ref<boolean>(false);
+const problemSearchLoading = ref(false);
+const problemSearchTotal = ref(0);
+const editProblemDialogVisible = ref(false);
 const editingProblem = ref<Pick<AdminContestProblemVO, 'id' | 'displayTitle'> & { color: string }>({
   id: 0,
   displayTitle: '',
@@ -335,7 +340,6 @@ const editingProblem = ref<Pick<AdminContestProblemVO, 'id' | 'displayTitle'> & 
 });
 const editFormRef = ref<FormInstance>();
 
-//题目搜索参数
 const problemSearchParams = ref<ContestProblemPageQuery>({
   keyword: '',
   difficulty: undefined,
@@ -343,7 +347,6 @@ const problemSearchParams = ref<ContestProblemPageQuery>({
   pageSize: 10,
 });
 
-//编辑表单验证规则
 const editProblemRules: FormRules<typeof editingProblem.value> = {
   displayTitle: [
     { required: true, message: '题目标题不能为空', trigger: 'blur' },
@@ -354,16 +357,7 @@ const editProblemRules: FormRules<typeof editingProblem.value> = {
   ],
 };
 
-//生命周期
-onMounted(() => {
-  //获取比赛ID
-  contestId.value = Number(route.params.id);
-  if (contestId.value) {
-    getList();
-  }
-});
 //methods
-//查询比赛题目列表
 const getList = () => withLoading(async () => {
   try {
     const [problems, contest] = await Promise.all([
@@ -374,10 +368,13 @@ const getList = () => withLoading(async () => {
     structureLocked.value = contest.data.data.structureLocked;
   } catch {
     // 请求层已提示查询失败，保留当前列表
-    return;
   }
 });
-//添加题目
+
+const handleBack = () => {
+  router.push('/admin/contest/list');
+};
+
 const handleAddProblem = async () => {
   const loaded = await searchProblems(1);
   if (loaded) {
@@ -385,7 +382,7 @@ const handleAddProblem = async () => {
     addProblemDialogVisible.value = true;
   }
 };
-//搜索可用题目
+
 const searchProblems = async (pageNo = problemSearchParams.value.pageNo) => {
   problemSearchLoading.value = true;
   try {
@@ -400,6 +397,7 @@ const searchProblems = async (pageNo = problemSearchParams.value.pageNo) => {
     problemSearchLoading.value = false;
   }
 };
+
 const onSelectProblem = (problem: AdminProblemVO, selected: boolean | string | number) => {
   if (selected) {
     selectedProblems.value.push(problem);
@@ -407,6 +405,7 @@ const onSelectProblem = (problem: AdminProblemVO, selected: boolean | string | n
     selectedProblems.value = selectedProblems.value.filter(item => item.id !== problem.id);
   }
 };
+
 const confirmAddProblems = async () => {
   const saved = await runAction(async () => {
     await addProblemsToContest(contestId.value, problemIds.value);
@@ -417,19 +416,22 @@ const confirmAddProblems = async () => {
     getList();
   }
 };
+
 const onOpenOrder = () => {
   orderedProblems.value = [...contestProblemList.value];
   orderDialogVisible.value = true;
 };
+
 const onMoveProblem = (index: number, offset: number) => {
   const movedProblems = orderedProblems.value.splice(index, 1);
   orderedProblems.value.splice(index + offset, 0, ...movedProblems);
 };
+
 const onSaveOrder = async () => {
   const saved = await runAction(async () => {
     await reorderContestProblems(
       contestId.value,
-      orderedProblems.value.map(item => item.id)
+      orderedProblems.value.map(item => item.id),
     );
   });
   if (saved) {
@@ -437,7 +439,7 @@ const onSaveOrder = async () => {
     getList();
   }
 };
-//编辑题目
+
 const handleEditProblem = (row: AdminContestProblemVO) => {
   editingProblem.value = {
     id: row.id,
@@ -446,7 +448,7 @@ const handleEditProblem = (row: AdminContestProblemVO) => {
   };
   editProblemDialogVisible.value = true;
 };
-//确认编辑题目
+
 const confirmEditProblem = async () => {
   const form = editFormRef.value;
   if (!form) {
@@ -458,7 +460,7 @@ const confirmEditProblem = async () => {
       contestId.value,
       editingProblem.value.id,
       editingProblem.value.displayTitle,
-      editingProblem.value.color
+      editingProblem.value.color,
     );
     ElMessage.success(response.data.msg);
   });
@@ -467,13 +469,17 @@ const confirmEditProblem = async () => {
     getList();
   }
 };
-//删除题目
+
 const handleDeleteProblem = async (row?: AdminContestProblemVO) => {
   const ids = row ? [row.id] : contestProblemIds.value;
+  if (!ids.length) {
+    return;
+  }
   const saved = await runAction(async () => {
     await modal.confirm(
-      `确认将题目 "${ids}" 从比赛中移除吗？`,
+      `确认将题目 "${ids.join(', ')}" 从比赛中移除吗？`,
       '移除确认',
+      '移除',
     );
     const res = await removeContestProblems(contestId.value, ids);
     ElMessage.success(res.data.msg);
@@ -482,26 +488,18 @@ const handleDeleteProblem = async (row?: AdminContestProblemVO) => {
     getList();
   }
 };
+
+onMounted(() => {
+  contestId.value = Number(route.params.id);
+  if (contestId.value) {
+    getList();
+  }
+});
 </script>
 
-<style scoped lang="css">
-.contest-problem-management {
-  padding: 24px;
-}
+<style scoped src="@/assets/styles/admin-page.css"></style>
 
-.operation-button {
-  padding: 0px;
-}
-
-:deep(.el-table__header-wrapper th) {
-  word-break: break-word;
-  background-color: var(--ym-table-header);
-  color: var(--ym-table-heading);
-  height: 40px;
-  font-size: 13px;
-  text-align: center;
-}
-
+<style scoped>
 :deep(.el-color-picker) {
   height: 32px;
 }
@@ -509,6 +507,10 @@ const handleDeleteProblem = async (row?: AdminContestProblemVO) => {
 :deep(.el-color-picker__trigger) {
   width: 32px;
   height: 32px;
+}
+
+.color-input {
+  width: 120px;
 }
 
 .problem-keyword {
@@ -545,7 +547,7 @@ const handleDeleteProblem = async (row?: AdminContestProblemVO) => {
 .selected-tags .el-tag {
   max-width: 100%;
   height: auto;
-  min-height: 32px;
+  min-height: 28px;
 }
 
 .selected-tags :deep(.el-tag__content) {
@@ -554,6 +556,23 @@ const handleDeleteProblem = async (row?: AdminContestProblemVO) => {
 }
 
 .problem-dialog-footer .el-button {
+  margin-left: 0;
+}
+
+.order-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.order-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-row .el-button {
   margin-left: 0;
 }
 
@@ -590,26 +609,5 @@ const handleDeleteProblem = async (row?: AdminContestProblemVO) => {
   .problem-dialog-footer {
     justify-content: flex-end !important;
   }
-}
-
-.order-list {
-  margin-top: 12px;
-}
-
-.order-row {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-
-.order-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.order-row .el-button {
-  margin-left: 0;
 }
 </style>

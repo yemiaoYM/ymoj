@@ -1,255 +1,211 @@
 <template>
-  <div class="announcement-management">
-    <x-flex vertical :size="16">
-      <el-card>
-        <!-- 搜索区域 -->
-        <el-form :model="queryParams" ref="queryFormRef" label-width="auto">
-          <x-flex :size="10">
-            <el-form-item label="公告标题" prop="title">
-              <el-input
-                v-model="queryParams.title"
-                placeholder="请输入公告标题"
-                clearable
-              />
-            </el-form-item>
-            <el-form-item label="置顶状态" prop="pinned">
-              <el-select
-                v-model="queryParams.pinned"
-                placeholder="请选择置顶状态"
-                clearable
-                style="width: 120px"
-              >
-                <el-option label="已置顶" :value="true" />
-                <el-option label="未置顶" :value="false" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="状态" prop="status">
-              <el-select
-                v-model="queryParams.status"
-                placeholder="请选择状态"
-                clearable
-                style="width: 120px"
-              >
-                <el-option label="可见" :value="true" />
-                <el-option label="隐藏" :value="false" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" :icon="Search" @click="handleQuery"
-                >搜索</el-button
-              >
-              <el-button :icon="Refresh" @click="resetQuery">重置</el-button>
-            </el-form-item>
+  <x-flex class="admin-list-page announcement-management" vertical :size="16">
+    <el-card class="filter-card">
+      <template #header>
+        <el-text tag="b" type="primary" size="large">筛选条件</el-text>
+      </template>
+      <el-form
+        ref="queryFormRef"
+        class="filter-form"
+        label-width="auto"
+        :model="queryParams"
+        @submit.prevent="handleQuery"
+      >
+        <x-flex align="center" :size="[20, 12]">
+          <el-form-item label="公告标题" prop="title">
+            <el-input v-model="queryParams.title" placeholder="请输入公告标题" clearable />
+          </el-form-item>
+          <el-form-item label="置顶" prop="pinned">
+            <el-select
+              v-model="queryParams.pinned"
+              class="filter-select"
+              placeholder="全部"
+              clearable
+              :value-on-clear="null"
+            >
+              <el-option label="已置顶" :value="true" />
+              <el-option label="未置顶" :value="false" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="状态" prop="status">
+            <el-select
+              v-model="queryParams.status"
+              class="filter-select"
+              placeholder="全部"
+              clearable
+              :value-on-clear="null"
+            >
+              <el-option label="可见" :value="true" />
+              <el-option label="隐藏" :value="false" />
+            </el-select>
+          </el-form-item>
+          <x-flex class="filter-actions" :size="8" :wrap="false">
+            <el-button type="primary" icon="Search" native-type="submit">搜索</el-button>
+            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
           </x-flex>
-        </el-form>
-
-        <!-- 操作区域 -->
-        <x-flex :size="10" align="center" style="padding-bottom: 15px">
-          <el-button
-            plain
-            type="primary"
-            :icon="Plus"
-            @click="handleAdd"
-          >
-            新增
-          </el-button>
-          <el-button
-            plain
-            type="success"
-            :icon="Edit"
-            :disabled="single"
-            @click="handleUpdate()"
-            >修改</el-button
-          >
-          <el-button
-            plain
-            type="danger"
-            :icon="Delete"
-            :disabled="multiple"
-            @click="handleDelete()"
-            >删除</el-button
-          >
         </x-flex>
+      </el-form>
+    </el-card>
 
-        <!-- 公告列表 -->
-        <el-table
-          :data="announcementList"
-          v-loading="loading"
-          @selection-change="handleSelectionChange"
-        >
-          <el-table-column type="selection" width="55" align="center" />
-          <el-table-column label="ID" prop="id" width="80" align="center" />
-          <el-table-column
-            label="标题"
-            prop="title"
-            min-width="150"
-            show-overflow-tooltip
-          />
-          <el-table-column
-            label="权重"
-            prop="priority"
-            width="80"
-            align="center"
-          />
-          <el-table-column label="置顶" width="80" align="center">
-            <template #default="scope">
-              <AsyncSwitch
-                v-model="scope.row.pinned"
-                :before-change="() => handleAnnouncementChange(scope.row, 'pinned')"
-              />
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" width="80" align="center">
-            <template #default="scope">
-              <AsyncSwitch
-                v-model="scope.row.status"
-                :before-change="() => handleAnnouncementChange(scope.row, 'status')"
-              />
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="发布人"
-            prop="authorUsername"
-            width="120"
-            align="center"
-          />
-          <el-table-column
-            label="创建时间"
-            prop="createdTime"
-            width="160"
-            align="center"
-          >
-            <template #default="scope">
-              {{ scope.row.createdTime }}
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="更新时间"
-            prop="updatedTime"
-            width="160"
-            align="center"
-          >
-            <template #default="scope">
-              {{ scope.row.updatedTime }}
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" min-width="150" align="center">
-            <template #default="scope">
-              <x-flex :size="0" justify="center">
+    <el-card class="list-card">
+      <template #header>
+        <x-flex align="center" justify="space-between">
+          <el-text tag="b" type="primary" size="large">公告列表</el-text>
+          <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
+            <el-button
+              type="primary"
+              plain
+              icon="Plus"
+              :disabled="buttonLoading"
+              @click="handleAdd"
+            >
+              新增公告
+            </el-button>
+            <el-button
+              type="danger"
+              plain
+              icon="Delete"
+              :disabled="multiple || loading || buttonLoading"
+              @click="handleDelete()"
+            >
+              删除
+            </el-button>
+            <el-tooltip content="刷新" placement="top">
+              <el-button circle icon="Refresh" :disabled="loading" @click="getList">刷新</el-button>
+            </el-tooltip>
+          </x-flex>
+        </x-flex>
+      </template>
+
+      <el-table
+        v-loading="loading"
+        :data="announcementList"
+        height="100%"
+        row-key="id"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="48" align="center" />
+        <el-table-column label="ID" prop="id" width="80" align="center" />
+        <el-table-column label="标题" prop="title" min-width="220" show-overflow-tooltip />
+        <el-table-column label="权重" prop="priority" width="84" align="center" />
+        <el-table-column label="置顶" width="84" align="center">
+          <template #default="{ row }">
+            <AsyncSwitch
+              v-model="row.pinned"
+              :before-change="() => handleAnnouncementChange(row, 'pinned')"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="84" align="center">
+          <template #default="{ row }">
+            <AsyncSwitch
+              v-model="row.status"
+              :before-change="() => handleAnnouncementChange(row, 'status')"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column label="发布人" prop="authorUsername" min-width="116" show-overflow-tooltip />
+        <el-table-column label="创建时间" prop="createdTime" min-width="172" show-overflow-tooltip />
+        <el-table-column label="更新时间" prop="updatedTime" min-width="172" show-overflow-tooltip />
+        <el-table-column label="操作" fixed="right" width="96" align="center">
+          <template #default="{ row }">
+            <x-flex class="row-actions" :wrap="false" :size="8" justify="center">
+              <el-tooltip content="编辑" placement="top">
                 <el-button
-                  class="operation-button"
+                  link
                   type="primary"
-                  size="small"
-                  text
-                  :icon="Edit"
-                  @click="handleUpdate(scope.row)"
+                  icon="Edit"
+                  :disabled="buttonLoading"
+                  @click="handleUpdate(row)"
                 >
                   编辑
                 </el-button>
+              </el-tooltip>
+              <el-tooltip content="删除" placement="top">
                 <el-button
-                  class="operation-button"
-                  type="danger"
-                  size="small"
-                  text
-                  :icon="Delete"
-                  @click="handleDelete(scope.row)"
+                  link
+                  type="primary"
+                  icon="Delete"
+                  :disabled="buttonLoading || loading"
+                  @click="handleDelete(row)"
                 >
                   删除
                 </el-button>
-              </x-flex>
-            </template>
-          </el-table-column>
-        </el-table>
+              </el-tooltip>
+            </x-flex>
+          </template>
+        </el-table-column>
+      </el-table>
 
-        <!-- 分页 -->
-        <x-flex justify="center" style="margin-top: 20px">
-          <el-pagination
-            :page-size="queryParams.pageSize"
-            :current-page="queryParams.pageNo"
-            :total="total"
-            :page-sizes="[10, 20, 30]"
-            background
-            layout="total, sizes, prev, pager, next"
-            @update:current-page="handleCurrentChange"
-            @update:page-size="handleSizeChange"
-          />
-        </x-flex>
-      </el-card>
-    </x-flex>
+      <template #footer>
+        <el-pagination
+          v-model:current-page="queryParams.pageNo"
+          v-model:page-size="queryParams.pageSize"
+          class="pagination"
+          :total="total"
+          :page-sizes="[15, 25, 50]"
+          :pager-count="5"
+          background
+          layout="total, sizes, prev, pager, next"
+          @current-change="getList"
+          @size-change="handleQuery"
+        />
+      </template>
+    </el-card>
 
-    <!-- 新增/编辑对话框 -->
     <el-dialog
       v-model="dialog.visible"
-      destroy-on-close
       :title="dialog.title"
-      width="1300px"
+      width="min(1100px, calc(100vw - 32px))"
+      align-center
+      :close-on-click-modal="false"
+      :close-on-press-escape="!buttonLoading"
+      :show-close="!buttonLoading"
       :before-close="handleClose"
-      style="padding: 20px"
+      destroy-on-close
+      append-to-body
     >
       <el-form
         ref="announcementFormRef"
+        label-position="top"
         :disabled="buttonLoading"
         :model="announcementForm"
         :rules="announcementRules"
-        label-width="100px"
-        label-position="top"
       >
         <el-form-item label="公告标题" prop="title">
-          <el-input
-            v-model="announcementForm.title"
-            placeholder="请输入公告标题"
-          />
+          <el-input v-model="announcementForm.title" placeholder="请输入公告标题" maxlength="100" show-word-limit />
         </el-form-item>
-        <el-form-item label="公告权重" prop="priority">
-          <el-input-number
-            v-model="announcementForm.priority"
-            :min="0"
-            :max="999"
-            placeholder="权重值越大越靠前"
-          />
-        </el-form-item>
-        <el-form-item label="置顶状态" prop="pinned">
-          <el-switch
-            v-model="announcementForm.pinned"
-            active-text="置顶"
-            inactive-text="不置顶"
-          />
-        </el-form-item>
-        <el-form-item label="显示状态" prop="status">
-          <el-switch
-            v-model="announcementForm.status"
-            active-text="显示"
-            inactive-text="隐藏"
-          />
-        </el-form-item>
+        <x-flex align="center" :size="24">
+          <el-form-item label="公告权重" prop="priority">
+            <el-input-number v-model="announcementForm.priority" :min="0" :max="999" />
+          </el-form-item>
+          <el-form-item label="置顶" prop="pinned">
+            <el-switch v-model="announcementForm.pinned" />
+          </el-form-item>
+          <el-form-item label="可见" prop="status">
+            <el-switch v-model="announcementForm.status" />
+          </el-form-item>
+        </x-flex>
         <el-form-item label="公告内容" prop="content">
-          <div style="width: 100%">
+          <div class="editor-wrapper">
             <MarkdownEidt
-              @image-uploaded="onImageUploaded"
-              image-purpose="announcement"
-              :biz-id="currentAnnouncementId || undefined"
               ref="contentEditorRef"
               :key="`content-${currentAnnouncementId}`"
               v-model:content="announcementForm.content"
+              image-purpose="announcement"
+              :biz-id="currentAnnouncementId || undefined"
               :disabled="buttonLoading"
+              @image-uploaded="onImageUploaded"
             />
           </div>
         </el-form-item>
       </el-form>
       <template #footer>
-        <span class="dialog-footer">
-          <el-button :disabled="buttonLoading" @click="handleClose">取消</el-button>
-          <el-button
-            type="primary"
-            @click="submitForm"
-            :loading="buttonLoading"
-          >
-            确定
-          </el-button>
-        </span>
+        <el-button :disabled="buttonLoading" @click="handleClose">取消</el-button>
+        <el-button type="primary" :loading="buttonLoading" @click="submitForm">确定</el-button>
       </template>
     </el-dialog>
-  </div>
+  </x-flex>
 </template>
 
 <script lang="ts" setup>
@@ -262,10 +218,9 @@ import { useLoading } from '@/hooks/async/useLoading';
 import { referencedImageIds } from '@/hooks/useFileImages';
 import AsyncSwitch from '@/components/common/AsyncSwitch.vue';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
-import { ref, onMounted, reactive, nextTick, defineAsyncComponent } from "vue";
-import { ElMessage, type FormInstance } from "element-plus";
-import { Search, Refresh, Plus, Edit, Delete } from "@element-plus/icons-vue";
-import type { Announcement, AnnouncementDTO } from '@/types/announcement';
+import { ref, onMounted, reactive, nextTick, defineAsyncComponent } from 'vue';
+import { ElMessage, type FormInstance } from 'element-plus';
+import type { AdminAnnouncementPageQuery, Announcement, AnnouncementDTO } from '@/types/announcement';
 import {
   getAdminAnnouncementList,
   getAdminAnnouncementById,
@@ -276,15 +231,14 @@ import {
   updateAnnouncementPinned,
 } from '@/api/announcement';
 
-//异步导入markdown
 const MarkdownEidt = defineAsyncComponent(
-  () => import("@/components/common/markdown/MarkdownEidt.vue")
+  () => import('@/components/common/markdown/MarkdownEidt.vue'),
 );
 
 //data
 const announcementList = ref<Announcement[]>([]);
-const { ids: announcementIds, single, multiple, handleSelectionChange } = useTableSelection((row: Announcement) => row.id);
-const total = ref<number>(0);
+const { ids: announcementIds, multiple, handleSelectionChange } = useTableSelection((row: Announcement) => row.id);
+const total = ref(0);
 const { loading, withLoading } = useLoading();
 const { pending: buttonLoading, beforeChange: runAction } = useAsyncChange();
 const { dialog, openDialog, closeDialog } = useDialogState();
@@ -292,54 +246,47 @@ const queryFormRef = ref<FormInstance>();
 const announcementFormRef = ref<FormInstance>();
 const contentEditorRef = ref<InstanceType<typeof MarkdownEidt>>();
 const currentAnnouncementId = ref<number | null>(null);
-//查询参数
-const queryParams = ref({
-  title: null as string | null,
-  pinned: null as boolean | null,
-  status: null as boolean | null,
+const queryParams = ref<AdminAnnouncementPageQuery>({
+  title: null,
+  pinned: null,
+  status: null,
   pageNo: 1,
-  pageSize: 10,
+  pageSize: 15,
 });
-//表单数据
 const announcementForm = reactive<AnnouncementDTO>({
-  title: "",
-  content: "",
+  title: '',
+  content: '',
   priority: 0,
   pinned: false,
   status: true,
 });
-function onImageUploaded(id: string) {
-  (announcementForm.fileIds ??= []).push(id);
-}
 
-//表单验证规则
 const announcementRules = {
   title: [
-    { required: true, message: "请输入公告标题", trigger: "blur" },
-    { min: 1, max: 100, message: "标题长度在1到100个字符", trigger: "blur" },
+    { required: true, message: '请输入公告标题', trigger: 'blur' },
+    { min: 1, max: 100, message: '标题长度在1到100个字符', trigger: 'blur' },
   ],
   content: [
-    { required: true, message: "请输入公告内容", trigger: "blur" },
-    { max: 10000, message: "内容长度不能超过10000个字符", trigger: "blur" },
+    { required: true, message: '请输入公告内容', trigger: 'blur' },
+    { max: 10000, message: '内容长度不能超过10000个字符', trigger: 'blur' },
   ],
   priority: [
-    { required: true, message: "请输入权重", trigger: "blur" },
+    { required: true, message: '请输入权重', trigger: 'blur' },
     {
-      type: "number",
+      type: 'number',
       min: 0,
       max: 999,
-      message: "权重范围在0-999",
-      trigger: "blur",
+      message: '权重范围在0-999',
+      trigger: 'blur',
     },
   ],
 };
 
-onMounted(() => {
-  getList();
-});
-
 //methods
-//查询公告列表
+function onImageUploaded(id: string) {
+  (announcementForm.fileIds ??= []).push(id);
+}
+
 const getList = () => withLoading(async () => {
   try {
     const { data } = await getAdminAnnouncementList(queryParams.value);
@@ -347,27 +294,16 @@ const getList = () => withLoading(async () => {
     total.value = data.data.total;
   } catch {
     // 请求层已提示查询失败，保留当前列表
-    return;
   }
 });
-//重置查询
+
 const handleQuery = () => {
   queryParams.value.pageNo = 1;
   return getList();
 };
 
 const { resetQuery } = useSearchReset(queryFormRef, queryParams, 15, getList);
-//改变页大小
-const handleSizeChange = (val: number) => {
-  queryParams.value.pageSize = val;
-  getList();
-};
-//改变当前页
-const handleCurrentChange = (val: number) => {
-  queryParams.value.pageNo = val;
-  getList();
-};
-//公告的即时状态在确认和请求成功后才交给开关更新
+
 const handleAnnouncementChange = async (row: Announcement, field: 'status' | 'pinned') => {
   const nextValue = !row[field];
   const action = field === 'status' ? (nextValue ? '显示' : '隐藏') : (nextValue ? '置顶' : '取消置顶');
@@ -377,53 +313,49 @@ const handleAnnouncementChange = async (row: Announcement, field: 'status' | 'pi
     : await updateAnnouncementPinned(row.id, nextValue);
   ElMessage.success(response.data.msg);
 };
-//新增公告
+
 const handleAdd = () => {
   reset();
-  openDialog("新增公告");
+  openDialog('新增公告');
 };
-//编辑公告
-const handleUpdate = (row?: Announcement) => {
-  const id = row?.id ?? announcementIds.value[0];
-  if (!id) {
-    ElMessage.warning("请选择要编辑的公告");
-    return;
-  }
+
+const handleUpdate = (row: Announcement) => runAction(async () => {
   reset();
-  getAdminAnnouncementById(id)
-    .then((res) => {
-      const data = res.data.data;
-      Object.assign(announcementForm, {
-        title: data.title,
-        content: data.content,
-        priority: data.priority,
-        pinned: data.pinned,
-        status: data.status,
-      });
-      currentAnnouncementId.value = id;
-      openDialog("编辑公告");
-    })
-    .catch((err) => {
-      console.log(err);
-    });
-};
-//删除公告
+  const res = await getAdminAnnouncementById(row.id);
+  const data = res.data.data;
+  Object.assign(announcementForm, {
+    title: data.title,
+    content: data.content,
+    priority: data.priority,
+    pinned: data.pinned,
+    status: data.status,
+  });
+  currentAnnouncementId.value = row.id;
+  openDialog('编辑公告');
+});
+
 const handleDelete = (row?: Announcement) => runAction(async () => {
   const ids = row ? [row.id] : announcementIds.value;
-  if (!ids.length) return false;
-  await modal.confirm(`是否确认删除公告编号为 "${ids.join(', ')}" 的数据项？`, '删除确认');
+  if (!ids.length) {
+    return false;
+  }
+  await modal.confirm(`是否确认删除公告编号为 "${ids.join(', ')}" 的数据项？`, '删除确认', '删除');
   const response = await deleteAnnouncementByIds(ids);
   ElMessage.success(response.data.msg);
   await getList();
 });
-//校验和保存期间保持弹窗，只有成功后才关闭
+
 const submitForm = async () => {
   const form = announcementFormRef.value;
   const editor = contentEditorRef.value;
-  if (buttonLoading.value || !form || !editor) return;
+  if (buttonLoading.value || !form || !editor) {
+    return;
+  }
   await runAction(async () => {
     await form.validate();
-    if (!editor.canSaveContent()) return false;
+    if (!editor.canSaveContent()) {
+      return false;
+    }
     const data = {
       ...announcementForm,
       fileIds: currentAnnouncementId.value === null
@@ -435,52 +367,42 @@ const submitForm = async () => {
       : await updateAnnouncement(currentAnnouncementId.value, data);
     ElMessage.success(response.data.msg);
     closeDialog();
-    getList();
+    await getList();
   });
 };
-//重置表单
+
 const reset = () => {
   Object.assign(announcementForm, {
     fileIds: [],
-    title: "",
-    content: "",
+    title: '',
+    content: '',
     priority: 0,
     pinned: false,
     status: true,
   });
   currentAnnouncementId.value = null;
   nextTick(() => {
-    if (announcementFormRef.value) {
-      announcementFormRef.value.resetFields();
-    }
+    announcementFormRef.value?.resetFields();
   });
 };
-//关闭对话框
+
 const handleClose = () => {
-  if (buttonLoading.value) return;
+  if (buttonLoading.value) {
+    return;
+  }
   reset();
   closeDialog();
 };
+
+onMounted(() => {
+  getList();
+});
 </script>
 
+<style scoped src="@/assets/styles/admin-page.css"></style>
+
 <style scoped>
-.announcement-management {
-  padding: 20px;
-}
-
-.dialog-footer {
-  text-align: right;
-}
-
-.operation-button {
-  padding: 0px;
-}
-
-:deep(.el-table__header-wrapper th) {
-  word-break: break-word;
-  background-color: var(--ym-table-header);
-  color: var(--ym-table-heading);
-  height: 40px;
-  font-size: 13px;
+.editor-wrapper {
+  width: 100%;
 }
 </style>

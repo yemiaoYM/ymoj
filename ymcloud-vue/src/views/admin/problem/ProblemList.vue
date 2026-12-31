@@ -1,150 +1,169 @@
 <template>
-  <div class="problem-management">
-    <x-flex vertical :size="16">
-      <el-card>
-        <!-- 搜索区域 -->
-        <el-form :model="queryParams" label-width="auto">
-          <x-flex :size="10">
-            <el-form-item label="关键词" prop="keyword">
-              <el-input v-model="queryParams.keyword" placeholder="请输入题目标题或题号" clearable />
-            </el-form-item>
-            <el-form-item label="权限" prop="visibility">
-              <el-select v-model="queryParams.visibility" placeholder="全部题目" clearable style="width: 120px;">
-                <el-option label="全部题目" value="" />
-                <el-option label="公开题目" :value="PROBLEM_VISIBILITY.PUBLIC" />
-                <el-option label="私有题目" :value="PROBLEM_VISIBILITY.PRIVATE" />
-                <el-option label="比赛专用" :value="PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="难度" prop="difficulty">
-              <el-select v-model="queryParams.difficulty" placeholder="全部题目" clearable style="width: 120px;">
-                <el-option label="全部题目" value="" />
-                <el-option
-                  v-for="item in PROBLEM_DIFFICULTIES"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="item.value"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" :icon="Search" @click="handleQuery">搜索</el-button>
-              <el-button :icon="Refresh" @click="resetQuery">重置</el-button>
-            </el-form-item>
+  <x-flex class="admin-list-page problem-management" vertical :size="16">
+    <el-card class="filter-card">
+      <template #header>
+        <el-text tag="b" type="primary" size="large">筛选条件</el-text>
+      </template>
+      <el-form
+        class="filter-form"
+        label-width="auto"
+        :model="queryParams"
+        @submit.prevent="handleQuery"
+      >
+        <x-flex align="center" :size="[20, 12]">
+          <el-form-item label="关键词">
+            <el-input v-model="queryParams.keyword" placeholder="题目标题或题号" clearable />
+          </el-form-item>
+          <el-form-item label="权限">
+            <el-select
+              v-model="queryParams.visibility"
+              class="filter-select"
+              placeholder="全部"
+              clearable
+              :value-on-clear="null"
+            >
+              <el-option label="公开题目" :value="PROBLEM_VISIBILITY.PUBLIC" />
+              <el-option label="私有题目" :value="PROBLEM_VISIBILITY.PRIVATE" />
+              <el-option label="比赛专用" :value="PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="难度">
+            <el-select
+              v-model="queryParams.difficulty"
+              class="filter-select"
+              placeholder="全部"
+              clearable
+              :value-on-clear="null"
+            >
+              <el-option
+                v-for="item in PROBLEM_DIFFICULTIES"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
+          </el-form-item>
+          <x-flex class="filter-actions" :size="8" :wrap="false">
+            <el-button type="primary" icon="Search" native-type="submit">搜索</el-button>
+            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
           </x-flex>
-        </el-form>
-        
-        <!-- 操作区域 -->
-        <x-flex :size="10" align="center" style="padding-bottom: 15px;">
-          <el-button
-            plain
-            type="primary"
-            :icon="Plus"
-            @click="handleAdd"
-          >
-            创建
-          </el-button>
-          <el-button
-            type="success"
-            :icon="Plus"
-            @click="onOpenRemoteProblem"
-          >添加远程题目</el-button>
-          <el-button
-            plain
-            type="danger"
-            :icon="Delete"
-            :disabled="multiple"
-            @click="handleDelete()"
-          >
-            删除
-          </el-button>
         </x-flex>
-        
-        <!-- 题目列表 -->
-        <el-table :data="problemList" v-loading="loading" @selection-change="handleSelectionChange">
-          <el-table-column type="selection" width="50" align="center" />
-          <el-table-column label="ID" prop="id" width="80" align="center" />
-          <el-table-column label="展示ID" prop="problemId" width="120" align="center" />
-          <el-table-column label="标题" prop="title" min-width="200" show-overflow-tooltip align="center"/>
-          <el-table-column label="作者" prop="authorUsername" width="120" align="center" />
-          <el-table-column label="创建时间" prop="createdTime" width="160" align="center" />
-          <el-table-column label="更新时间" prop="updatedTime" width="160" align="center" />
-          <el-table-column label="权限" width="150" align="center">
-            <template #default="scope">
-              <AsyncSelect
-                v-model="scope.row.visibility"
-                :disabled="scope.row.visibility === PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE"
-                :before-change="(value: number) => handleVisibilityChange(scope.row, value)"
-                style="width: 100px;"
-              >
-                <el-option :value="PROBLEM_VISIBILITY.PUBLIC" label="公开" />
-                <el-option :value="PROBLEM_VISIBILITY.PRIVATE" label="私有" />
-                <el-option :value="PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE" label="比赛专属" disabled />
-              </AsyncSelect>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="200" align="center">
-            <template #default="scope">
-              <x-flex :size="0" justify="center">
+      </el-form>
+    </el-card>
+
+    <el-card class="list-card">
+      <template #header>
+        <x-flex align="center" justify="space-between">
+          <el-text tag="b" type="primary" size="large">题目列表</el-text>
+          <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
+            <el-button type="primary" plain icon="Plus" @click="handleAdd">新增题目</el-button>
+            <el-button plain icon="Download" @click="onOpenRemoteProblem">远程导入</el-button>
+            <el-button
+              type="danger"
+              plain
+              icon="Delete"
+              :disabled="multiple || loading || pending"
+              @click="handleDelete()"
+            >
+              删除
+            </el-button>
+            <el-tooltip content="刷新" placement="top">
+              <el-button circle icon="Refresh" :disabled="loading" @click="getList">刷新</el-button>
+            </el-tooltip>
+          </x-flex>
+        </x-flex>
+      </template>
+
+      <el-table
+        v-loading="loading"
+        :data="problemList"
+        height="100%"
+        row-key="id"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="48" align="center" />
+        <el-table-column label="ID" prop="id" width="80" align="center" />
+        <el-table-column label="展示 ID" prop="problemId" min-width="116" show-overflow-tooltip />
+        <el-table-column label="标题" prop="title" min-width="220" show-overflow-tooltip />
+        <el-table-column label="难度" width="92" align="center">
+          <template #default="{ row }">
+            <el-tag
+              v-if="difficultyByValue[row.difficulty]"
+              :type="difficultyByValue[row.difficulty].type"
+              effect="dark"
+            >
+              {{ difficultyByValue[row.difficulty].label }}
+            </el-tag>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="作者" prop="authorUsername" min-width="110" show-overflow-tooltip />
+        <el-table-column label="创建时间" prop="createdTime" min-width="172" show-overflow-tooltip />
+        <el-table-column label="更新时间" prop="updatedTime" min-width="172" show-overflow-tooltip />
+        <el-table-column label="权限" width="132" align="center">
+          <template #default="{ row }">
+            <AsyncSelect
+              v-model="row.visibility"
+              class="visibility-select"
+              :disabled="row.visibility === PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE"
+              :before-change="(value: number) => handleVisibilityChange(row, value)"
+            >
+              <el-option :value="PROBLEM_VISIBILITY.PUBLIC" label="公开" />
+              <el-option :value="PROBLEM_VISIBILITY.PRIVATE" label="私有" />
+              <el-option :value="PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE" label="比赛专属" disabled />
+            </AsyncSelect>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" fixed="right" width="128" align="center">
+          <template #default="{ row }">
+            <x-flex class="row-actions" :wrap="false" :size="8" justify="center">
+              <el-tooltip content="编辑" placement="top">
+                <el-button link type="primary" icon="Edit" @click="handleUpdate(row)">编辑</el-button>
+              </el-tooltip>
+              <el-tooltip content="测试用例" placement="top">
+                <el-button link type="primary" icon="Files" @click="handleTestCase(row)">测试用例</el-button>
+              </el-tooltip>
+              <el-tooltip content="删除" placement="top">
                 <el-button
-                  class="operation-button" 
-                  type="primary" 
-                  size="small" 
-                  text 
-                  :icon="Edit"
-                  @click="handleUpdate(scope.row)"
-                >
-                  编辑
-                </el-button>
-                <el-button
-                  class="operation-button" 
-                  type="info" 
-                  size="small" 
-                  text 
-                  :icon="DocumentCopy"
-                  @click="handleTestCase(scope.row)"
-                >
-                  测试用例
-                </el-button>
-                <el-button
-                  class="operation-button" 
-                  type="danger" 
-                  size="small" 
-                  text 
-                  :icon="Delete"
-                  @click="handleDelete(scope.row)"
+                  link
+                  type="primary"
+                  icon="Delete"
+                  :disabled="pending || loading"
+                  @click="handleDelete(row)"
                 >
                   删除
                 </el-button>
-              </x-flex>
-            </template>
-          </el-table-column>
-        </el-table>
+              </el-tooltip>
+            </x-flex>
+          </template>
+        </el-table-column>
+      </el-table>
 
-        <!-- 分页 -->
-        <x-flex justify="center" style="margin-top: 20px;">
-          <el-pagination 
-            :page-size="queryParams.pageSize" 
-            :current-page="queryParams.pageNo" 
-            :total="total"
-            :page-sizes="[15, 25, 50]" 
-            background 
-            layout="total, sizes, prev, pager, next"
-            @update:current-page="handleCurrentChange" 
-            @update:page-size="handleSizeChange" 
-          />
-        </x-flex>
-      </el-card>
-    </x-flex>
+      <template #footer>
+        <el-pagination
+          v-model:current-page="queryParams.pageNo"
+          v-model:page-size="queryParams.pageSize"
+          class="pagination"
+          :total="total"
+          :page-sizes="[15, 25, 50]"
+          :pager-count="5"
+          background
+          layout="total, sizes, prev, pager, next"
+          @current-change="syncAndLoad"
+          @size-change="handleQuery"
+        />
+      </template>
+    </el-card>
 
     <el-dialog
       title="添加远程题目"
-      width="min(680px, calc(100vw - 32px))"
+      width="min(640px, calc(100vw - 32px))"
       align-center
       :model-value="remoteVisible"
       :close-on-click-modal="!remoteLoading"
       :close-on-press-escape="!remoteLoading"
       :show-close="!remoteLoading"
+      append-to-body
       @update:model-value="remoteVisible = $event"
     >
       <el-form
@@ -152,7 +171,6 @@
         class="remote-problem-form"
         label-position="top"
         hide-required-asterisk
-        size="large"
         :model="remoteForm"
         :rules="remoteRules"
         :disabled="remoteLoading"
@@ -160,21 +178,28 @@
       >
         <el-form-item label="平台" prop="platform">
           <el-radio-group v-model="remoteForm.platform" class="remote-platforms" @change="onRemotePlatformChange">
-            <el-radio v-for="item in remotePlatforms" :key="item.value" border :value="item.value">{{ item.label }}</el-radio>
+            <el-radio v-for="item in remotePlatforms" :key="item.value" border :value="item.value">
+              {{ item.label }}
+            </el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="题目标识" prop="problemId">
-          <el-input maxlength="128" clearable v-model="remoteForm.problemId" :placeholder="remotePlatform.placeholder" />
+          <el-input
+            v-model="remoteForm.problemId"
+            maxlength="128"
+            clearable
+            :placeholder="remotePlatform.placeholder"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button size="large" :disabled="remoteLoading" @click="remoteVisible = false">取消</el-button>
-        <el-button size="large" type="primary" :icon="DocumentCopy" :loading="remoteLoading" @click="onFetchRemoteProblem">
-          {{ remoteLoading ? '正在读取' : '添加' }}
+        <el-button :disabled="remoteLoading" @click="remoteVisible = false">取消</el-button>
+        <el-button type="primary" icon="Download" :loading="remoteLoading" @click="onFetchRemoteProblem">
+          {{ remoteLoading ? '正在读取' : '导入' }}
         </el-button>
       </template>
     </el-dialog>
-  </div>
+  </x-flex>
 </template>
 
 <script lang="ts" setup>
@@ -191,17 +216,19 @@ import type { FormInstance, FormRules } from 'element-plus';
 import { fetchRemoteProblem, getAdminProblemList, deleteProblemByIds, updateProblemVisibility } from '@/api/problem';
 import type { RemoteProblemRequest, AdminProblemVO } from '@/types/problem';
 import { useRemoteProblemStore } from '@/stores/remoteProblem';
-import { Search, Refresh, Plus, Edit, Delete, DocumentCopy } from '@element-plus/icons-vue';
 import { useRouter, useRoute } from 'vue-router';
 
 //data
 const router = useRouter();
 const route = useRoute();
-const problemList = ref<AdminProblemVO[]>([] as AdminProblemVO[]);
+const problemList = ref<AdminProblemVO[]>([]);
 const { ids: problemIds, multiple, handleSelectionChange } = useTableSelection((row: AdminProblemVO) => row.id);
-const total = ref<number>(0);
-const { beforeChange: remove } = useAsyncChange();
+const total = ref(0);
+const { pending, beforeChange: remove } = useAsyncChange();
 const { loading, withLoading } = useLoading();
+const difficultyByValue = Object.fromEntries(
+  PROBLEM_DIFFICULTIES.map(item => [item.value, item]),
+);
 const remoteStore = useRemoteProblemStore();
 const remoteVisible = ref(false);
 const remoteLoading = ref(false);
@@ -223,7 +250,63 @@ const remoteRules: FormRules<RemoteProblemRequest> = {
   ],
 };
 let disposed = false;
-onBeforeUnmount(() => { disposed = true; });
+
+const defaults = {
+  keyword: null as string | null,
+  visibility: null as number | null,
+  difficulty: null as number | null,
+  pageNo: 1,
+  pageSize: 15,
+};
+
+const parseFromUrl = () => {
+  const { query } = route;
+  return {
+    keyword: (query.keyword as string) || defaults.keyword,
+    visibility: query.visibility ? Number(query.visibility) : defaults.visibility,
+    difficulty: query.difficulty ? Number(query.difficulty) : defaults.difficulty,
+    pageNo: query.pageNo ? Number(query.pageNo) : defaults.pageNo,
+    pageSize: query.pageSize ? Number(query.pageSize) : defaults.pageSize,
+  };
+};
+
+const syncToUrl = (params: typeof defaults) => {
+  const query = Object.entries(params).reduce((acc, [key, value]) => {
+    if (value !== null && value !== undefined && value !== '' && value !== defaults[key as keyof typeof defaults]) {
+      acc[key] = String(value);
+    }
+    return acc;
+  }, {} as Record<string, string>);
+  router.replace({ query: Object.keys(query).length ? query : undefined });
+};
+
+const queryParams = ref(parseFromUrl());
+
+//methods
+const getList = () => withLoading(async () => {
+  try {
+    const { data } = await getAdminProblemList(queryParams.value);
+    problemList.value = data.data.records;
+    total.value = data.data.total;
+  } catch {
+    // 请求层已提示查询失败，保留当前列表
+  }
+});
+
+const syncAndLoad = () => {
+  syncToUrl(queryParams.value);
+  return getList();
+};
+
+const handleQuery = () => {
+  queryParams.value.pageNo = 1;
+  return syncAndLoad();
+};
+
+const resetQuery = () => {
+  queryParams.value = { ...defaults };
+  return syncAndLoad();
+};
 
 const onOpenRemoteProblem = () => {
   remoteVisible.value = true;
@@ -235,100 +318,31 @@ const onRemotePlatformChange = () => {
 };
 
 const onFetchRemoteProblem = async () => {
-  if (!remoteFormRef.value || remoteLoading.value) return;
+  if (!remoteFormRef.value || remoteLoading.value) {
+    return;
+  }
   remoteLoading.value = true;
   try {
     remoteForm.value.problemId = remoteForm.value.problemId.trim();
     const valid = await remoteFormRef.value.validate(() => {});
-    if (!valid || disposed) return;
+    if (!valid || disposed) {
+      return;
+    }
     const response = await fetchRemoteProblem({ ...remoteForm.value });
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     remoteStore.draft = response.data.data;
     await router.push({ path: '/admin/problem/add', query: { remote: '1' } });
   } catch {
     // 请求层统一提示失败，保留题号供用户重试
-    return;
   } finally {
-    if (!disposed) remoteLoading.value = false;
+    if (!disposed) {
+      remoteLoading.value = false;
+    }
   }
 };
 
-//URL同步工具函数
-const useUrlSync = () => {
-  //默认查询参数
-  const defaults = {
-    keyword: null as string | null,
-    visibility: null as number | null,
-    difficulty: null as number | null,
-    pageNo: 1,
-    pageSize: 15,
-  };
-  //从URL解析查询参数
-  const parseFromUrl = () => {
-    const { query } = route;
-    return {
-      keyword: query.keyword as string || defaults.keyword,
-      visibility: query.visibility ? Number(query.visibility) : defaults.visibility,
-      difficulty: query.difficulty ? Number(query.difficulty) : defaults.difficulty,
-      pageNo: query.pageNo ? Number(query.pageNo) : defaults.pageNo,
-      pageSize: query.pageSize ? Number(query.pageSize) : defaults.pageSize,
-    };
-  };
-  //同步URL
-  const syncToUrl = (params: typeof defaults) => {
-    const query = Object.entries(params).reduce((acc, [key, value]) => {
-      if (value !== null && value !== undefined && value !== defaults[key as keyof typeof defaults]) {
-        acc[key] = value;
-      }
-      return acc;
-    }, {} as Record<string, any>);
-
-    router.replace({ query: Object.keys(query).length ? query : undefined });
-  };
-  return { defaults, parseFromUrl, syncToUrl };
-};
-const { defaults, parseFromUrl, syncToUrl } = useUrlSync();
-//查询参数
-const queryParams = ref(parseFromUrl());
-
-//生命周期
-onMounted(() => {
-  handleQuery();
-});
-//methods
-//查询题目列表
-const getList = () => withLoading(async () => {
-  try {
-    const { data } = await getAdminProblemList(queryParams.value);
-    problemList.value = data.data.records;
-    total.value = data.data.total;
-  } catch {
-    // 请求层已提示查询失败，保留当前列表
-    return;
-  }
-});
-
-const handleQuery = () => {
-  syncToUrl(queryParams.value);
-  return getList();
-};
-//重置查询
-const resetQuery = () => {
-  Object.assign(queryParams.value, defaults);
-  handleQuery();
-};
-//改变页大小
-const handleSizeChange = (val: number) => {
-  queryParams.value.pageSize = val;
-  queryParams.value.pageNo = 1; // 重置到第一页
-  handleQuery();
-};
-//改变当前页
-const handleCurrentChange = (val: number) => {
-  queryParams.value.pageNo = val;
-  handleQuery();
-};
-//获取权限文本
 const getVisibilityText = (visibility: number) => {
   switch (visibility) {
     case PROBLEM_VISIBILITY.PUBLIC: return '公开题目';
@@ -337,40 +351,30 @@ const getVisibilityText = (visibility: number) => {
     default: return '未知';
   }
 };
-//新增题目
+
 const handleAdd = () => {
   router.push('/admin/problem/add');
 };
-//编辑题目
-const handleUpdate = (row?: AdminProblemVO) => {
-  const id = row?.id ?? problemIds.value[0];
-  if (!id) {
-    ElMessage.warning('请选择要编辑的题目');
-    return;
-  }
-  // 跳转到编辑页面，传递题目ID
-  router.push(`/admin/problem/edit/${id}`);
+
+const handleUpdate = (row: AdminProblemVO) => {
+  router.push(`/admin/problem/edit/${row.id}`);
 };
-//管理测试用例
+
 const handleTestCase = (row: AdminProblemVO) => {
-  const id = row.id;
-  if (!id) {
-    ElMessage.warning('请选择要管理的题目');
-    return;
-  }
-  // 跳转到测试用例管理页面
-  router.push(`/admin/problem/${id}/testcases`);
+  router.push(`/admin/problem/${row.id}/testcases`);
 };
-//删除题目
+
 const handleDelete = (row?: AdminProblemVO) => remove(async () => {
   const ids = row ? [row.id] : problemIds.value;
-  if (!ids.length) return false;
-  await modal.confirm(`是否确认删除题目编号为 "${ids.join(', ')}" 的数据项？`, '删除确认');
+  if (!ids.length) {
+    return false;
+  }
+  await modal.confirm(`是否确认删除题目编号为 "${ids.join(', ')}" 的数据项？`, '删除确认', '删除');
   const response = await deleteProblemByIds(ids);
   ElMessage.success(response.data.msg);
   await getList();
 });
-//权限变更处理
+
 const handleVisibilityChange = async (row: AdminProblemVO, newVisibility: number) => {
   await modal.confirm(
     `确认将题目 "${row.title}" 的权限从 "${getVisibilityText(row.visibility)}" 修改为 "${getVisibilityText(newVisibility)}" 吗？`,
@@ -380,60 +384,58 @@ const handleVisibilityChange = async (row: AdminProblemVO, newVisibility: number
   ElMessage.success(response.data.msg);
 };
 
-//监听 URL 变化 同步查询参数
 watch(
   () => route.query,
   () => {
     const newParams = parseFromUrl();
-    //检查是否有变化，避免无限循环
     const hasChanged = Object.keys(newParams).some(
-      key => newParams[key as keyof typeof newParams] !== queryParams.value[key as keyof typeof queryParams.value]
+      key => newParams[key as keyof typeof newParams] !== queryParams.value[key as keyof typeof queryParams.value],
     );
     if (hasChanged) {
       Object.assign(queryParams.value, newParams);
       getList();
     }
   },
-  { immediate: false }
 );
+
+onMounted(() => {
+  syncAndLoad();
+});
+
+onBeforeUnmount(() => {
+  disposed = true;
+});
 </script>
 
-<style scoped lang="css">
-.remote-problem-form {
-  padding-top: 12px;
+<style scoped src="@/assets/styles/admin-page.css"></style>
+
+<style scoped>
+.visibility-select {
+  width: 104px;
 }
+
+.remote-problem-form {
+  padding-top: 8px;
+}
+
 .remote-platforms {
   width: 100%;
   gap: 8px;
 }
+
 .remote-platforms :deep(.el-radio) {
   flex: 1 1 100px;
   margin-right: 0;
   padding: 0 12px;
 }
+
 .remote-problem-form :deep(.el-form-item:last-child) {
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
+
 @media (max-width: 600px) {
   .remote-platforms :deep(.el-radio) {
     flex-basis: calc(50% - 4px);
   }
-}
-
-.problem-management {
-  padding: 24px;
-}
-
-.operation-button {
-  padding: 0px;
-}
-
-:deep(.el-table__header-wrapper th) {
-  word-break: break-word;
-  background-color: var(--ym-table-header);
-  color: var(--ym-table-heading);
-  height: 40px;
-  font-size: 13px;
-  text-align: center;
 }
 </style>

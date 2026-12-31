@@ -1,174 +1,183 @@
 <template>
-  <div class="container">
+  <x-flex class="admin-page contest-editor" vertical :size="16">
     <el-card>
-      <!-- 标题和操作按钮 -->
       <template #header>
-        <span style="font-size: 22px; font-weight: 600; color: var(--ym-link)">
-          {{ mode === 'edit' ? '编辑比赛' : '创建比赛' }}
-        </span>
+        <x-flex align="center" justify="space-between">
+          <el-text tag="b" type="primary" size="large">
+            {{ mode === 'edit' ? '编辑比赛' : '创建比赛' }}
+          </el-text>
+          <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
+            <el-tooltip content="返回比赛列表" placement="top">
+              <el-button circle icon="ArrowLeft" @click="router.push('/admin/contest/list')">
+                返回比赛列表
+              </el-button>
+            </el-tooltip>
+          </x-flex>
+        </x-flex>
       </template>
-      <x-flex vertical :size="[12, 12]" style="width: 100%; padding: 15px">
-        <el-skeleton v-if="loading" animated :rows="8" />
-        <el-alert v-else-if="loadFailed" title="比赛加载失败，请重试" type="error" :closable="false">
-          <el-button text type="primary" @click="loadContestData">重新加载</el-button>
-        </el-alert>
-        <!-- 基础信息 -->
-        <el-form
-          v-else
-          :disabled="saving || uploading"
-          ref="formRef"
-          :model="contest"
-          :rules="rules"
-          label-width="auto"
-          label-position="top"
-          style="width: 100%"
-        >
-          <el-form-item label="比赛标题" prop="title">
-            <el-input v-model="contest.title" placeholder="请输入比赛标题" maxlength="100" show-word-limit />
-          </el-form-item>
-          <el-form-item label="比赛封面" prop="image">
-            <x-flex align="center" :size="20" style="width: 100%">
-              <el-image
-                class="contest-cover"
-                fit="cover"
-                alt="比赛封面"
-                :src="contest.image || (theme.isDark ? defaultContestDark : defaultContest)"
-              />
-              <x-flex vertical :size="8">
-                <x-flex align="center">
-                  <ImageCropUpload
-                    :key="`cover-${mode}-${contestId}`"
-                    :disabled="saving || uploading"
-                    :aspect-ratio="[1, 1]"
-                    :output-width="1024"
-                    @cropped="onUploadImage"
-                  >
-                    <el-button type="primary" plain :loading="uploading" :disabled="saving || uploading">上传封面</el-button>
-                  </ImageCropUpload>
-                  <el-button :disabled="saving || uploading || !contest.image" @click="onResetImage">恢复默认</el-button>
-                </x-flex>
-                <el-text type="info" size="small">支持 JPEG、PNG、WebP，最大 3MB，上传前可裁剪。</el-text>
-                <x-flex v-if="pendingUpload" align="center">
-                  <el-text type="danger">封面上传失败</el-text>
-                  <el-button text :disabled="saving || uploading" @click="onUploadImage(pendingUpload)">重试上传</el-button>
-                </x-flex>
+
+      <el-skeleton v-if="loading" animated :rows="8" />
+      <el-alert v-else-if="loadFailed" title="比赛加载失败，请重试" type="error" :closable="false">
+        <el-button text type="primary" @click="loadContestData">重新加载</el-button>
+      </el-alert>
+      <el-form
+        v-else
+        ref="formRef"
+        label-position="top"
+        :disabled="saving || uploading"
+        :model="contest"
+        :rules="rules"
+      >
+        <el-form-item label="比赛标题" prop="title">
+          <el-input v-model="contest.title" placeholder="请输入比赛标题" maxlength="100" show-word-limit />
+        </el-form-item>
+
+        <el-form-item label="比赛封面" prop="image">
+          <x-flex align="center" :size="16">
+            <el-image
+              class="contest-cover"
+              fit="cover"
+              alt="比赛封面"
+              :src="contest.image || (theme.isDark ? defaultContestDark : defaultContest)"
+            />
+            <x-flex vertical :size="8">
+              <x-flex align="center" :size="8">
+                <ImageCropUpload
+                  :key="`cover-${mode}-${contestId}`"
+                  :disabled="saving || uploading"
+                  :aspect-ratio="[1, 1]"
+                  :output-width="1024"
+                  @cropped="onUploadImage"
+                >
+                  <el-button type="primary" plain icon="Upload" :loading="uploading" :disabled="saving || uploading">
+                    上传封面
+                  </el-button>
+                </ImageCropUpload>
+                <el-button plain :disabled="saving || uploading || !contest.image" @click="onResetImage">
+                  恢复默认
+                </el-button>
+              </x-flex>
+              <x-flex v-if="pendingUpload" align="center" :size="8">
+                <el-text type="danger">封面上传失败</el-text>
+                <el-button text type="primary" :disabled="saving || uploading" @click="onUploadImage(pendingUpload)">
+                  重试
+                </el-button>
               </x-flex>
             </x-flex>
-          </el-form-item>
-          <x-flex :size="[20, 0]">
-            <el-form-item class="contest-field" label="开始时间" prop="startTime">
-              <el-date-picker
-                v-model="contest.startTime"
-                :disabled="structureLocked"
-                type="datetime"
-                placeholder="选择开始时间"
-                style="width: 100%"
-                format="YYYY-MM-DD HH:mm:ss"
-                value-format="YYYY-MM-DD HH:mm:ss"
-              />
-            </el-form-item>
-            <el-form-item class="contest-field" label="结束时间" prop="endTime">
-              <el-date-picker
-                v-model="contest.endTime"
-                type="datetime"
-                placeholder="选择结束时间"
-                style="width: 100%"
-                format="YYYY-MM-DD HH:mm:ss"
-                value-format="YYYY-MM-DD HH:mm:ss"
-              />
-            </el-form-item>
           </x-flex>
-          <x-flex :size="[20, 0]">
-            <el-form-item class="contest-field" label="比赛类型" prop="style">
-              <el-select v-model="contest.style" style="width: 100%">
-                <el-option :value="0" label="其他" />
-                <el-option :value="1" label="周赛" />
-                <el-option :value="2" label="月赛" />
-                <el-option :value="3" label="娱乐赛" />
-                <el-option :value="4" label="挑战赛" />
-              </el-select>
-            </el-form-item>
-            <el-form-item class="contest-field" label="赛制模式" prop="mode">
-              <el-select v-model="contest.mode" :disabled="structureLocked" style="width: 100%">
-                <el-option :value="CONTEST_MODE.ACM" label="ACM" />
-                <el-option :value="CONTEST_MODE.OI" label="OI" />
-                <el-option :value="CONTEST_MODE.IOI" label="IOI" />
-              </el-select>
-            </el-form-item>
-            <el-form-item class="contest-field" label="访问权限" prop="visibility">
-              <el-select v-model="contest.visibility" style="width: 100%">
-                <el-option :value="CONTEST_VISIBILITY.PUBLIC" label="公开" />
-                <el-option :value="CONTEST_VISIBILITY.PASSWORD" label="密码" />
-                <el-option :value="CONTEST_VISIBILITY.PRIVATE" label="私有" />
-              </el-select>
-            </el-form-item>
-          </x-flex>
-          <el-form-item v-if="contest.visibility === CONTEST_VISIBILITY.PASSWORD" label="比赛密码" prop="password">
-            <el-input
-              v-model="contest.password"
-              placeholder="请输入比赛密码（密码比赛必填）"
-              show-password
-              style="width: 100%; max-width: 400px"
+        </el-form-item>
+
+        <x-flex :size="[20, 0]">
+          <el-form-item class="contest-field" label="开始时间" prop="startTime">
+            <el-date-picker
+              v-model="contest.startTime"
+              class="full-width"
+              type="datetime"
+              placeholder="选择开始时间"
+              format="YYYY-MM-DD HH:mm:ss"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              :disabled="structureLocked"
             />
           </el-form-item>
-          <x-flex :size="[20, 0]">
-            <el-form-item class="contest-field" label="是否计入Rating" prop="rated">
-              <el-radio-group v-model="contest.rated">
-                <el-radio :value="0">否</el-radio>
-                <el-radio :value="1">是</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </x-flex>
+          <el-form-item class="contest-field" label="结束时间" prop="endTime">
+            <el-date-picker
+              v-model="contest.endTime"
+              class="full-width"
+              type="datetime"
+              placeholder="选择结束时间"
+              format="YYYY-MM-DD HH:mm:ss"
+              value-format="YYYY-MM-DD HH:mm:ss"
+            />
+          </el-form-item>
+        </x-flex>
 
-          <!-- 比赛描述 -->
-          <el-form-item
-            label="比赛说明"
-            prop="description"
-            label-position="top"
-            style="width: 100%"
-          >
+        <x-flex :size="[20, 0]">
+          <el-form-item class="contest-field" label="比赛类型" prop="style">
+            <el-select v-model="contest.style" class="full-width">
+              <el-option :value="0" label="其他" />
+              <el-option :value="1" label="周赛" />
+              <el-option :value="2" label="月赛" />
+              <el-option :value="3" label="娱乐赛" />
+              <el-option :value="4" label="挑战赛" />
+            </el-select>
+          </el-form-item>
+          <el-form-item class="contest-field" label="赛制模式" prop="mode">
+            <el-select v-model="contest.mode" class="full-width" :disabled="structureLocked">
+              <el-option :value="CONTEST_MODE.ACM" label="ACM" />
+              <el-option :value="CONTEST_MODE.OI" label="OI" />
+              <el-option :value="CONTEST_MODE.IOI" label="IOI" />
+            </el-select>
+          </el-form-item>
+          <el-form-item class="contest-field" label="访问权限" prop="visibility">
+            <el-select v-model="contest.visibility" class="full-width">
+              <el-option :value="CONTEST_VISIBILITY.PUBLIC" label="公开" />
+              <el-option :value="CONTEST_VISIBILITY.PASSWORD" label="密码" />
+              <el-option :value="CONTEST_VISIBILITY.PRIVATE" label="私有" />
+            </el-select>
+          </el-form-item>
+          <el-form-item class="contest-field" label="计入 Rating" prop="rated">
+            <el-radio-group v-model="contest.rated">
+              <el-radio :value="0">否</el-radio>
+              <el-radio :value="1">是</el-radio>
+            </el-radio-group>
+          </el-form-item>
+        </x-flex>
+
+        <el-form-item v-if="contest.visibility === CONTEST_VISIBILITY.PASSWORD" label="比赛密码" prop="password">
+          <el-input
+            v-model="contest.password"
+            class="password-field"
+            placeholder="请输入比赛密码"
+            show-password
+          />
+        </el-form-item>
+
+        <el-form-item label="比赛说明" prop="description">
+          <div class="full-width">
             <MarkdownEidt
-              @image-uploaded="onImageUploaded"
-              image-purpose="contest"
-              :biz-id="contestId || undefined"
               ref="descriptionEditorRef"
               :key="`description-${mode}-${contestId}`"
               v-model:content="contest.description"
+              image-purpose="contest"
+              :biz-id="contestId || undefined"
               :disabled="saving || uploading"
+              @image-uploaded="onImageUploaded"
             />
-          </el-form-item>
-        </el-form>
-      </x-flex>
+          </div>
+        </el-form-item>
+      </el-form>
+
       <template #footer>
-        <el-button
-          size="large"
-          type="primary"
-          :loading="saving"
-          :disabled="loading || loadFailed || uploading"
-          @click="handleSubmitContest"
-        >
-          {{ mode === 'edit' ? '更新' : '保存' }}
-        </el-button>
-        <el-popconfirm v-if="mode === 'add'" title="清空当前内容及本地草稿？" @confirm="handleDiscardDraft">
-          <template #reference>
-            <el-button size="large" type="warning" :disabled="saving || uploading">清空</el-button>
-          </template>
-        </el-popconfirm>
+        <x-flex class="form-actions" :size="8">
+          <el-popconfirm v-if="mode === 'add'" title="清空当前内容及本地草稿？" @confirm="handleDiscardDraft">
+            <template #reference>
+              <el-button plain :disabled="saving || uploading">清空</el-button>
+            </template>
+          </el-popconfirm>
+          <el-button
+            type="primary"
+            :loading="saving"
+            :disabled="loading || loadFailed || uploading"
+            @click="handleSubmitContest"
+          >
+            {{ mode === 'edit' ? '更新' : '保存' }}
+          </el-button>
+        </x-flex>
       </template>
     </el-card>
-  </div>
+  </x-flex>
 </template>
 
 <script setup lang="ts">
+//import
 import { referencedImageIds } from '@/hooks/useFileImages';
 import { CONTEST_VISIBILITY, CONTEST_MODE } from '@/constants/contest';
-//import
-import { ref, defineAsyncComponent, watch, nextTick, onBeforeUnmount } from "vue";
-import { ElMessage } from "element-plus";
-import type { FormInstance, FormRules } from "element-plus";
-import { isDraftRecord, useLocalDraft } from "@/hooks/useLocalDraft";
-import { useAsyncChange } from "@/hooks/async/useAsyncChange";
-import { useRoute, useRouter } from "vue-router";
+import { ref, defineAsyncComponent, watch, nextTick, onBeforeUnmount } from 'vue';
+import { ElMessage } from 'element-plus';
+import type { FormInstance, FormRules } from 'element-plus';
+import { isDraftRecord, useLocalDraft } from '@/hooks/useLocalDraft';
+import { useAsyncChange } from '@/hooks/async/useAsyncChange';
+import { useRoute, useRouter } from 'vue-router';
 import ImageCropUpload from '@/components/common/ImageCropUpload.vue';
 import defaultContest from '@/assets/image/defaultContest.jpg';
 import defaultContestDark from '@/assets/image/defaultContest-dark.webp';
@@ -176,85 +185,9 @@ import type { ContestDTO } from '@/types/contest';
 import { uploadContestImage, addAdminContest, updateAdminContest, getAdminContestById } from '@/api/contest';
 import { useThemeStore } from '@/stores/theme';
 
-//异步导入markdown
 const MarkdownEidt = defineAsyncComponent(
-  () => import("@/components/common/markdown/MarkdownEidt.vue")
+  () => import('@/components/common/markdown/MarkdownEidt.vue'),
 );
-
-//data
-const route = useRoute();
-const router = useRouter();
-const loading = ref(false);
-const { pending: saving, beforeChange: saveContest } = useAsyncChange();
-const uploading = ref(false);
-const pendingUpload = ref<Blob | null>(null);
-const theme = useThemeStore();
-const loadFailed = ref(false);
-const structureLocked = ref(false);
-const formRef = ref<FormInstance>();
-const descriptionEditorRef = ref<InstanceType<typeof MarkdownEidt>>();
-const mode = ref('add');
-const contestId = ref<number | null>(null);
-
-// 验证比赛时间
-const validateContestTime = (_rule: unknown, _value: unknown, callback: (error?: Error) => void) => {
-  if (!contest.value.startTime || !contest.value.endTime) {
-    callback();
-    return;
-  }
-  const startTime = new Date(contest.value.startTime);
-  const endTime = new Date(contest.value.endTime);
-  if (startTime >= endTime) {
-    callback(new Error("开始时间必须早于结束时间"));
-    return;
-  }
-  callback();
-};
-
-//表单验证规则
-const rules: FormRules<ContestForm> = {
-  title: [
-    { required: true, message: "比赛标题不能为空", trigger: "blur" },
-    { max: 100, message: "比赛标题长度不能超过100个字符", trigger: "blur" },
-  ],
-  description: [
-    { required: true, message: "比赛说明不能为空", trigger: "blur" },
-  ],
-  startTime: [
-    { required: true, message: "请选择开始时间", trigger: "change" },
-    { validator: validateContestTime, trigger: "change" },
-  ],
-  endTime: [
-    { required: true, message: "请选择结束时间", trigger: "change" },
-    { validator: validateContestTime, trigger: "change" },
-  ],
-  style: [
-    { required: true, message: "请选择比赛类型", trigger: "change" },
-  ],
-  mode: [
-    { required: true, message: "请选择赛制模式", trigger: "change" },
-  ],
-  visibility: [
-    { required: true, message: "请选择访问权限", trigger: "change" },
-  ],
-  password: [
-    { 
-      required: true, 
-      message: "密码比赛必须设置密码",
-      trigger: "blur",
-      validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
-        if (contest.value.visibility === CONTEST_VISIBILITY.PASSWORD && !value) {
-          callback(new Error("密码比赛必须设置密码"));
-        } else {
-          callback();
-        }
-      }
-    },
-  ],
-  rated: [
-    { required: true, message: "请选择是否计入Rating", trigger: "change" },
-  ],
-};
 
 type ContestForm = {
   fileIds?: string[];
@@ -271,6 +204,71 @@ type ContestForm = {
   endTime: string | null;
 };
 type ContestDraft = Omit<ContestForm, 'password'>;
+
+//data
+const route = useRoute();
+const router = useRouter();
+const loading = ref(false);
+const { pending: saving, beforeChange: saveContest } = useAsyncChange();
+const uploading = ref(false);
+const pendingUpload = ref<Blob | null>(null);
+const theme = useThemeStore();
+const loadFailed = ref(false);
+const structureLocked = ref(false);
+const formRef = ref<FormInstance>();
+const descriptionEditorRef = ref<InstanceType<typeof MarkdownEidt>>();
+const mode = ref('add');
+const contestId = ref<number | null>(null);
+
+const validateContestTime = (_rule: unknown, _value: unknown, callback: (error?: Error) => void) => {
+  if (!contest.value.startTime || !contest.value.endTime) {
+    callback();
+    return;
+  }
+  const startTime = new Date(contest.value.startTime);
+  const endTime = new Date(contest.value.endTime);
+  if (startTime >= endTime) {
+    callback(new Error('开始时间必须早于结束时间'));
+    return;
+  }
+  callback();
+};
+
+const rules: FormRules<ContestForm> = {
+  title: [
+    { required: true, message: '比赛标题不能为空', trigger: 'blur' },
+    { max: 100, message: '比赛标题长度不能超过100个字符', trigger: 'blur' },
+  ],
+  description: [
+    { required: true, message: '比赛说明不能为空', trigger: 'blur' },
+  ],
+  startTime: [
+    { required: true, message: '请选择开始时间', trigger: 'change' },
+    { validator: validateContestTime, trigger: 'change' },
+  ],
+  endTime: [
+    { required: true, message: '请选择结束时间', trigger: 'change' },
+    { validator: validateContestTime, trigger: 'change' },
+  ],
+  style: [{ required: true, message: '请选择比赛类型', trigger: 'change' }],
+  mode: [{ required: true, message: '请选择赛制模式', trigger: 'change' }],
+  visibility: [{ required: true, message: '请选择访问权限', trigger: 'change' }],
+  password: [
+    {
+      required: true,
+      message: '密码比赛必须设置密码',
+      trigger: 'blur',
+      validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
+        if (contest.value.visibility === CONTEST_VISIBILITY.PASSWORD && !value) {
+          callback(new Error('密码比赛必须设置密码'));
+        } else {
+          callback();
+        }
+      },
+    },
+  ],
+  rated: [{ required: true, message: '请选择是否计入Rating', trigger: 'change' }],
+};
 
 function createForm(): ContestForm {
   return {
@@ -289,12 +287,9 @@ function createForm(): ContestForm {
 }
 
 const contest = ref<ContestForm>(createForm());
-function onImageUploaded(id: string) {
-  (contest.value.fileIds ??= []).push(id);
-}
-
 const draftActive = ref(false);
 let revision = 0;
+
 const localDraft = useLocalDraft<ContestDraft>(
   'contest',
   () => {
@@ -311,6 +306,11 @@ const localDraft = useLocalDraft<ContestDraft>(
       && ['rated', 'mode', 'style', 'visibility'].every(key => typeof value[key] === 'number');
   },
 );
+
+//methods
+function onImageUploaded(id: string) {
+  (contest.value.fileIds ??= []).push(id);
+}
 
 function handleDiscardDraft() {
   pendingUpload.value = null;
@@ -427,28 +427,31 @@ watch(() => [route.name, route.params.id], () => {
   }
 }, { immediate: true });
 
-onBeforeUnmount(() => { revision++; });
+onBeforeUnmount(() => {
+  revision++;
+});
 </script>
 
+<style scoped src="@/assets/styles/admin-page.css"></style>
+
 <style scoped>
+.full-width {
+  width: 100%;
+}
+
 .contest-field {
-  flex: 1 1 240px;
+  flex: 1 1 200px;
   min-width: 0;
 }
+
+.password-field {
+  max-width: 360px;
+}
+
 .contest-cover {
-  width: 160px;
+  width: 120px;
   max-width: 100%;
   aspect-ratio: 1;
   border-radius: var(--el-border-radius-base);
-}
-.container {
-  width: 100%;
-  height: 100%;
-}
-
-@media screen and (min-width: 1024px) {
-  .container {
-    padding: 15px 5%;
-  }
 }
 </style>

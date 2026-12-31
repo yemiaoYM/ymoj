@@ -1,121 +1,155 @@
 <template>
-  <div class="storage-config-management">
-    <x-flex vertical :size="16">
-      <el-card>
-        <template #header>
-          <x-flex align="center" :size="8">
-            <span class="card-title">存储配置</span>
+  <x-flex class="admin-list-page storage-config-management" vertical :size="16">
+    <el-card class="filter-card">
+      <template #header>
+        <el-text tag="b" type="primary" size="large">筛选条件</el-text>
+      </template>
+      <el-form
+        class="filter-form"
+        label-width="auto"
+        :model="queryParams"
+        @submit.prevent="handleQuery"
+      >
+        <x-flex align="center" :size="[20, 12]">
+          <el-form-item label="配置标识">
+            <el-input v-model="queryParams.configKey" maxlength="64" placeholder="例如 silo" clearable />
+          </el-form-item>
+          <el-form-item label="存储桶">
+            <el-input v-model="queryParams.bucketName" placeholder="例如 ymcloud" clearable />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select
+              v-model="queryParams.status"
+              class="filter-select"
+              placeholder="全部"
+              clearable
+            >
+              <el-option label="当前默认" value="Y" />
+              <el-option label="备用" value="N" />
+            </el-select>
+          </el-form-item>
+          <x-flex class="filter-actions" :size="8" :wrap="false">
+            <el-button type="primary" icon="Search" native-type="submit">搜索</el-button>
+            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
           </x-flex>
-        </template>
-        <x-flex align="center" justify="space-between" :size="12" class="toolbar">
-          <el-form :model="filters" class="storage-filters" @submit.prevent="searchConfigs">
-            <x-flex align="center" :size="12">
-              <el-form-item label="配置标识">
-                <el-input v-model="filters.configKey" clearable />
-              </el-form-item>
-              <el-form-item label="存储桶">
-                <el-input v-model="filters.bucketName" clearable />
-              </el-form-item>
-              <el-form-item label="状态">
-                <el-select v-model="filters.status" placeholder="全部" clearable>
-                  <el-option label="当前默认" value="Y" />
-                  <el-option label="备用" value="N" />
-                </el-select>
-              </el-form-item>
-              <el-button type="primary" :icon="Search" native-type="submit" :disabled="loading">搜索</el-button>
-            </x-flex>
-          </el-form>
-          <x-flex :size="10" class="toolbar-actions">
+        </x-flex>
+      </el-form>
+    </el-card>
+
+    <el-card class="list-card">
+      <template #header>
+        <x-flex align="center" justify="space-between">
+          <el-text tag="b" type="primary" size="large">存储配置</el-text>
+          <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
             <el-button
               type="primary"
               plain
-              :icon="Plus"
+              icon="Plus"
               :disabled="buttonLoading"
               @click="handleAdd"
             >
               新增配置
             </el-button>
-            <el-button :icon="Refresh" :loading="loading" :disabled="buttonLoading" @click="getList">刷新</el-button>
+            <el-tooltip content="刷新" placement="top">
+              <el-button circle icon="Refresh" :disabled="loading || buttonLoading" @click="getList">
+                刷新
+              </el-button>
+            </el-tooltip>
           </x-flex>
         </x-flex>
-        <el-alert
-          v-if="!loaded && !loading"
-          title="存储配置加载失败，请重试"
-          type="error"
-          :closable="false"
-          show-icon
-          class="storage-alert"
-        />
-        <el-table :data="configs" v-loading="loading || (buttonLoading && !dialog.visible)" row-key="id">
-          <el-table-column label="配置标识" prop="configKey" min-width="115" show-overflow-tooltip />
-          <el-table-column label="连接地址" min-width="210" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.isHttps === 'Y' ? 'https' : 'http' }}://{{ row.endpoint }}</template>
-          </el-table-column>
-          <el-table-column label="存储桶" prop="bucketName" min-width="150" show-overflow-tooltip />
-          <el-table-column label="状态" width="100" align="center">
-            <template #default="{ row }">
-              <el-tag :type="row.status === 'Y' ? 'success' : 'info'">{{ row.status === 'Y' ? '当前默认' : '备用' }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="250" align="center">
-            <template #default="{ row }">
-              <x-flex class="storage-actions" align="center" justify="center" :size="4" :wrap="false">
+      </template>
+
+      <el-table
+        v-loading="loading || (buttonLoading && !dialog.visible)"
+        :data="configs"
+        height="100%"
+        row-key="id"
+      >
+        <el-table-column label="配置标识" prop="configKey" min-width="128" show-overflow-tooltip />
+        <el-table-column label="连接地址" min-width="240" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.isHttps === 'Y' ? 'https' : 'http' }}://{{ row.endpoint }}</template>
+        </el-table-column>
+        <el-table-column label="存储桶" prop="bucketName" min-width="150" show-overflow-tooltip />
+        <el-table-column label="地域" min-width="116" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.region || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="状态" width="104" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 'Y' ? 'success' : 'info'" effect="dark">
+              {{ row.status === 'Y' ? '当前默认' : '备用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="备注" min-width="160" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.remark || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="操作" fixed="right" width="128" align="center">
+          <template #default="{ row }">
+            <x-flex class="row-actions" :wrap="false" :size="8" justify="center">
+              <el-tooltip content="修改" placement="top">
                 <el-button
-                  type="success"
-                  text
-                  size="small"
-                  :icon="Edit"
+                  link
+                  type="primary"
+                  icon="Edit"
                   :disabled="buttonLoading"
                   @click="handleEdit(row)"
                 >
                   修改
                 </el-button>
-                <el-tooltip
-                  content="请先修改配置，填写访问密钥。"
-                  :disabled="row.credentialConfigured"
-                  placement="top"
-                >
-                  <span>
-                    <el-button
-                      type="primary"
-                      text
-                      size="small"
-                      :disabled="!canSetDefault(row) || buttonLoading"
-                      @click="handleActivate(row)"
-                    >
-                      设为默认
-                    </el-button>
-                  </span>
-                </el-tooltip>
+              </el-tooltip>
+              <el-tooltip
+                :content="row.credentialConfigured ? '设为默认' : '请先填写访问密钥'"
+                placement="top"
+              >
+                <span>
+                  <el-button
+                    link
+                    type="primary"
+                    icon="Check"
+                    :disabled="!canSetDefault(row) || buttonLoading"
+                    @click="handleActivate(row)"
+                  >
+                    设为默认
+                  </el-button>
+                </span>
+              </el-tooltip>
+              <el-tooltip content="删除" placement="top">
                 <el-button
-                  type="danger"
-                  text
-                  size="small"
-                  :icon="Delete"
-                  :disabled="buttonLoading"
+                  link
+                  type="primary"
+                  icon="Delete"
+                  :disabled="buttonLoading || loading"
                   @click="handleDelete(row)"
                 >
                   删除
                 </el-button>
-              </x-flex>
-            </template>
-          </el-table-column>
-        </el-table>
+              </el-tooltip>
+            </x-flex>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <template #footer>
         <el-pagination
-          v-if="total > pageSize"
-          v-model:current-page="pageNo"
-          :page-size="pageSize"
+          v-model:current-page="queryParams.pageNo"
+          v-model:page-size="queryParams.pageSize"
+          class="pagination"
           :total="total"
-          layout="prev, pager, next"
+          :page-sizes="[15, 25, 50]"
+          :pager-count="5"
+          background
+          layout="total, sizes, prev, pager, next"
           @current-change="getList"
+          @size-change="handleQuery"
         />
-      </el-card>
-    </x-flex>
+      </template>
+    </el-card>
+
     <el-dialog
       v-model="dialog.visible"
       class="storage-config-dialog"
       :title="dialog.title"
-      width="min(760px, calc(100vw - 32px))"
+      width="min(720px, calc(100vw - 32px))"
       align-center
       :close-on-click-modal="false"
       :close-on-press-escape="!buttonLoading"
@@ -126,19 +160,19 @@
     >
       <el-form
         ref="formRef"
+        class="storage-config-form"
+        label-width="100px"
         :model="form"
         :rules="rules"
-        label-width="100px"
         :disabled="buttonLoading"
-        class="storage-config-form"
       >
         <el-alert
           v-if="locatorReadOnly"
-          title="已有文件使用此配置，存储位置已锁定。"
+          class="storage-alert"
+          title="已有文件引用，存储位置已锁定"
           type="info"
           :closable="false"
           show-icon
-          class="storage-alert"
         />
         <el-form-item label="配置标识" prop="configKey">
           <el-input v-model="form.configKey" maxlength="64" :disabled="locatorReadOnly" placeholder="例如 silo" />
@@ -210,7 +244,7 @@
         <el-button type="primary" :loading="buttonLoading" @click="handleSave">保存</el-button>
       </template>
     </el-dialog>
-  </div>
+  </x-flex>
 </template>
 
 <script setup lang="ts">
@@ -221,7 +255,6 @@ import { useLoading } from '@/hooks/async/useLoading';
 import { useFormDialog } from '@/hooks/dialog/useFormDialog';
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
-import { Plus, Refresh, Edit, Delete, Search } from '@element-plus/icons-vue';
 import {
   activateStorageConfig,
   addStorageConfig,
@@ -235,12 +268,14 @@ import type { StorageConfigDTO, StorageConfigVO } from '@/types/storage';
 //data
 const configs = ref<StorageConfigVO[]>([]);
 const { loading, withLoading } = useLoading();
-const loaded = ref(false);
-const pageNo = ref(1);
-const pageSize = 10;
 const total = ref(0);
-const filters = ref({ configKey: '', bucketName: '', status: '' });
-const appliedFilters = ref({ ...filters.value });
+const queryParams = ref({
+  pageNo: 1,
+  pageSize: 15,
+  configKey: '',
+  bucketName: '',
+  status: '',
+});
 const { pending: buttonLoading, beforeChange: runAction } = useAsyncChange();
 const editingConfig = ref<StorageConfigVO | null>(null);
 const formRef = ref<FormInstance>();
@@ -264,32 +299,36 @@ const rules: FormRules<StorageConfigDTO> = {
   configKey: [
     { required: true, message: '请输入配置标识', trigger: 'blur' },
   ],
-
   endpoint: [{ required: true, whitespace: true, message: '请输入连接地址', trigger: 'blur' }],
   bucketName: [{ required: true, whitespace: true, message: '请输入存储桶', trigger: 'blur' }],
 };
 
 //methods
-
-
-const canSetDefault = (row: StorageConfigVO) => row.status !== 'Y'
-  && row.credentialConfigured;
+const canSetDefault = (row: StorageConfigVO) => row.status !== 'Y' && row.credentialConfigured;
 
 const getList = () => withLoading(async () => {
   try {
-    const response = await getStorageConfigs({ pageNo: pageNo.value, pageSize, ...appliedFilters.value });
+    const response = await getStorageConfigs(queryParams.value);
     configs.value = response.data.data.records;
     total.value = response.data.data.total;
-    loaded.value = true;
   } catch {
-    loaded.value = false;
-    configs.value = [];
+    // 请求层已提示查询失败，保留当前列表
   }
 });
 
-const searchConfigs = () => {
-  appliedFilters.value = { ...filters.value };
-  pageNo.value = 1;
+const handleQuery = () => {
+  queryParams.value.pageNo = 1;
+  return getList();
+};
+
+const resetQuery = () => {
+  queryParams.value = {
+    pageNo: 1,
+    pageSize: 15,
+    configKey: '',
+    bucketName: '',
+    status: '',
+  };
   return getList();
 };
 
@@ -372,10 +411,10 @@ const handleActivate = (row: StorageConfigVO) => runAction(async () => {
 });
 
 const handleDelete = (row: StorageConfigVO) => runAction(async () => {
-  await modal.confirm(`是否删除未使用的存储配置“${row.configKey}”？`, '删除确认');
+  await modal.confirm(`是否删除未使用的存储配置“${row.configKey}”？`, '删除确认', '删除');
   await deleteStorageConfig(row.id);
-  if (configs.value.length === 1 && pageNo.value > 1) {
-    pageNo.value--;
+  if (configs.value.length === 1 && queryParams.value.pageNo > 1) {
+    queryParams.value.pageNo--;
   }
   ElMessage.success('配置已删除');
   await getList();
@@ -384,40 +423,9 @@ const handleDelete = (row: StorageConfigVO) => runAction(async () => {
 onMounted(getList);
 </script>
 
+<style scoped src="@/assets/styles/admin-page.css"></style>
+
 <style scoped>
-.storage-config-management {
-  padding: 16px;
-}
-
-.card-title {
-  color: var(--el-color-primary);
-}
-
-.storage-actions .el-button {
-  margin: 0;
-}
-
-.storage-actions > span {
-  display: flex;
-}
-
-.storage-filters :deep(.el-form-item) {
-  margin-bottom: 0;
-}
-
-.storage-filters :deep(.el-input) {
-  width: 160px;
-}
-
-.storage-filters :deep(.el-select) {
-  width: 112px;
-}
-
-.toolbar-actions :deep(.el-button + .el-button) {
-  margin-left: 0;
-}
-
-.toolbar,
 .storage-alert {
   margin-bottom: 16px;
 }
@@ -440,12 +448,6 @@ onMounted(getList);
 
 :global(.storage-config-dialog .el-dialog__footer) {
   border-top: 1px solid var(--el-border-color-lighter);
-}
-
-@media (max-width: 768px) {
-  .storage-config-management {
-    padding: 12px;
-  }
 }
 
 @media (max-width: 600px) {

@@ -1,67 +1,71 @@
 <template>
-  <div class="container">
+  <x-flex class="admin-page problem-editor" vertical :size="16">
     <el-card>
-      <!-- 标题和操作按钮 -->
       <template #header>
-        <span style="font-size: 22px; font-weight: 600; color: var(--ym-link)">
-          {{ mode === 'edit' ? '编辑题目' : '新增题目' }}
-        </span>
+        <x-flex align="center" justify="space-between">
+          <el-text tag="b" type="primary" size="large">
+            {{ mode === 'edit' ? '编辑题目' : '新增题目' }}
+          </el-text>
+          <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
+            <el-tooltip content="返回题目列表" placement="top">
+              <el-button circle icon="ArrowLeft" @click="router.push('/admin/problem/list')">
+                返回题目列表
+              </el-button>
+            </el-tooltip>
+          </x-flex>
+        </x-flex>
       </template>
-      <x-flex vertical :size="[12, 12]" style="width: 100%; padding: 15px">
-        <el-skeleton v-if="loading" animated :rows="8" />
-        <el-alert v-else-if="loadFailed" title="题目加载失败，请重试" type="error" :closable="false">
-          <el-button text type="primary" @click="handleLoadProblem">重新加载</el-button>
-        </el-alert>
-        <!-- 基础信息 -->
-        <el-form
-          v-else
-          ref="formRef"
-          style="width: 100%"
-          label-width="auto"
-          scroll-to-error
-          :label-position="isNarrow ? 'top' : 'right'"
-          :model="problem"
-          :rules="rules"
-          :disabled="saving || spjCompiling"
-        >
-          <el-form-item label="题目展示ID" prop="problemId">
+
+      <el-skeleton v-if="loading" animated :rows="8" />
+      <el-alert v-else-if="loadFailed" title="题目加载失败，请重试" type="error" :closable="false">
+        <el-button text type="primary" @click="handleLoadProblem">重新加载</el-button>
+      </el-alert>
+      <el-form
+        v-else
+        ref="formRef"
+        label-position="top"
+        scroll-to-error
+        :model="problem"
+        :rules="rules"
+        :disabled="saving || spjCompiling"
+      >
+        <x-flex :size="[20, 0]">
+          <el-form-item class="field-sm" label="展示 ID" prop="problemId">
             <el-input
               v-model="problem.problemId"
-              placeholder="1～15位英文字母、数字或下划线，例如 P1000"
+              placeholder="例如 P1000"
               clearable
               :maxlength="mode === 'add' ? 15 : undefined"
               :show-word-limit="mode === 'add'"
               :disabled="mode === 'edit'"
             />
           </el-form-item>
-          <el-form-item label="标题" prop="title">
+          <el-form-item class="field-lg" label="标题" prop="title">
             <el-input v-model="problem.title" placeholder="请输入题目标题" maxlength="50" show-word-limit />
           </el-form-item>
-          <el-form-item label="时间限制(ms)" prop="timeLimit">
+        </x-flex>
+
+        <x-flex :size="[20, 0]">
+          <el-form-item class="field-xs" label="时间限制 (ms)" prop="timeLimit">
             <el-input-number
               v-model="problem.timeLimit"
+              class="full-width"
               :min="1000"
               :max="10000"
               :step="100"
             />
           </el-form-item>
-          <el-form-item label="内存限制(MB)" prop="memoryLimit">
+          <el-form-item class="field-xs" label="内存限制 (MB)" prop="memoryLimit">
             <el-input-number
               v-model="problem.memoryLimit"
+              class="full-width"
               :min="256"
               :max="1024"
               :step="16"
             />
           </el-form-item>
-          <el-form-item label="权限" prop="visibility">
-            <el-select v-model="problem.visibility" disabled style="width: 200px">
-              <el-option :value="PROBLEM_VISIBILITY.PUBLIC" label="公开" />
-              <el-option :value="PROBLEM_VISIBILITY.PRIVATE" label="私有" />
-              <el-option :value="PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE" label="比赛专用" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="难度" prop="difficulty">
-            <el-select v-model="problem.difficulty" style="width: 200px">
+          <el-form-item class="field-xs" label="难度" prop="difficulty">
+            <el-select v-model="problem.difficulty" class="full-width">
               <el-option
                 v-for="item in PROBLEM_DIFFICULTIES"
                 :key="item.value"
@@ -70,106 +74,100 @@
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="是否公开测试用例" prop="openCaseResult">
+          <el-form-item class="field-xs" label="权限" prop="visibility">
+            <el-select v-model="problem.visibility" class="full-width" disabled>
+              <el-option :value="PROBLEM_VISIBILITY.PUBLIC" label="公开" />
+              <el-option :value="PROBLEM_VISIBILITY.PRIVATE" label="私有" />
+              <el-option :value="PROBLEM_VISIBILITY.CONTEST_EXCLUSIVE" label="比赛专用" />
+            </el-select>
+          </el-form-item>
+        </x-flex>
+
+        <x-flex align="flex-end" :size="[20, 0]">
+          <el-form-item class="field-lg" label="标签" prop="tagList">
+            <x-flex class="full-width" align="center" :size="8" :wrap="false">
+              <el-select
+                v-model="problem.tagList"
+                class="full-width"
+                multiple
+                :multiple-limit="5"
+                placeholder="请选择标签"
+                clearable
+                filterable
+              >
+                <el-option
+                  v-for="item in tagList"
+                  :key="item.id"
+                  :label="item.name"
+                  :value="item.id"
+                >
+                  <el-tag :color="item.color" effect="dark">{{ item.name }}</el-tag>
+                </el-option>
+              </el-select>
+              <el-button v-if="tagsFailed" text type="primary" @click="handleLoadTags">重试</el-button>
+            </x-flex>
+          </el-form-item>
+          <el-form-item class="field-xs" label="公开测试结果" prop="openCaseResult">
             <el-switch v-model="problem.openCaseResult" />
           </el-form-item>
-          <!-- 标签管理 -->
-          <el-form-item label="标签管理" prop="tagList">
-            <el-select
-              v-model="problem.tagList"
-              multiple
-              :multiple-limit="5"
-              placeholder="请选择标签"
-              clearable
-              filterable
-              style="width: 100%; max-width: 450px"
-            >
-              <el-option
-                v-for="item in tagList"
-                :key="item.id"
-                :label="item.name"
-                :value="item.id"
-              >
-                <el-tag :color="item.color" style="color: white;">
-                  {{ item.name }}
-                </el-tag>
-              </el-option>
-            </el-select>
-            <el-button v-if="tagsFailed" text type="primary" @click="handleLoadTags">标签加载失败，点击重试</el-button>
-          </el-form-item>
-          <!-- 题目描述 -->
-          <el-form-item
-            label="题目描述"
-            prop="content"
-            label-position="top"
-            style="width: 100%"
-          >
+        </x-flex>
+
+        <el-form-item label="题目描述" prop="content">
+          <div class="full-width">
             <MarkdownEidt
-              @image-uploaded="onImageUploaded"
-              image-purpose="problem"
-              :biz-id="problemId || undefined"
               ref="contentEditorRef"
               :key="`content-${mode}-${problemId}`"
               v-model:content="problem.content"
-              :disabled="saving"
-            />
-          </el-form-item>
-          <!-- 输入描述（Markdown） -->
-          <el-form-item
-            label="输入描述"
-            prop="input"
-            label-position="top"
-            style="width: 100%"
-          >
-            <MarkdownEidt
-              @image-uploaded="onImageUploaded"
               image-purpose="problem"
               :biz-id="problemId || undefined"
+              :disabled="saving"
+              @image-uploaded="onImageUploaded"
+            />
+          </div>
+        </el-form-item>
+
+        <el-form-item label="输入描述" prop="input">
+          <div class="full-width">
+            <MarkdownEidt
               ref="inputEditorRef"
               :key="`input-${mode}-${problemId}`"
               v-model:content="problem.input"
-              :disabled="saving"
-            />
-          </el-form-item>
-          <!-- 输出描述（Markdown） -->
-          <el-form-item
-            label="输出描述"
-            prop="output"
-            label-position="top"
-            style="width: 100%"
-          >
-            <MarkdownEidt
-              @image-uploaded="onImageUploaded"
               image-purpose="problem"
               :biz-id="problemId || undefined"
+              :disabled="saving"
+              @image-uploaded="onImageUploaded"
+            />
+          </div>
+        </el-form-item>
+
+        <el-form-item label="输出描述" prop="output">
+          <div class="full-width">
+            <MarkdownEidt
               ref="outputEditorRef"
               :key="`output-${mode}-${problemId}`"
               v-model:content="problem.output"
+              image-purpose="problem"
+              :biz-id="problemId || undefined"
               :disabled="saving"
+              @image-uploaded="onImageUploaded"
             />
-          </el-form-item>
-          <!-- 测试用例 -->
-          <el-form-item
-            label="题面测试用例"
-            prop="problemCaseList"
-            label-position="top"
-            style="width: 100%"
-          >
-            <el-button
-              style="margin-bottom: 15px"
-              type="primary"
-              :disabled="problem.problemCaseList.length >= 3"
-              @click="onAddCase"
-            >
-              <el-icon size="15" style="margin-right: 5px"><Plus /></el-icon>
-              新增用例（最多3组）
-            </el-button>
-            <el-table
-              :data="problem.problemCaseList"
-              border
-              empty-text="暂无题面样例"
-              style="width: 100%"
-            >
+          </div>
+        </el-form-item>
+
+        <el-form-item label="题面样例" prop="problemCaseList">
+          <x-flex class="full-width" vertical :size="12">
+            <x-flex justify="flex-end">
+              <el-button
+                type="primary"
+                plain
+                icon="Plus"
+                :disabled="problem.problemCaseList.length >= 3"
+                @click="onAddCase"
+              >
+                新增样例
+              </el-button>
+            </x-flex>
+            <el-table :data="problem.problemCaseList" border empty-text="暂无题面样例">
               <el-table-column label="输入" min-width="160">
                 <template #default="{ row }">
                   <el-input
@@ -194,39 +192,43 @@
               </el-table-column>
               <el-table-column label="备注" min-width="160">
                 <template #default="{ row }">
-                  <el-input v-model="row.note" placeholder="备注（可选）" maxlength="200" />
+                  <el-input v-model="row.note" placeholder="可选" maxlength="200" />
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="100" align="center">
+              <el-table-column label="操作" width="76" align="center">
                 <template #default="{ $index }">
-                  <el-button type="danger" text @click="onRemoveCase($index)">删除</el-button>
+                  <x-flex class="row-actions" justify="center" :wrap="false">
+                    <el-tooltip content="删除" placement="top">
+                      <el-button link type="primary" icon="Delete" @click="onRemoveCase($index)">删除</el-button>
+                    </el-tooltip>
+                  </x-flex>
                 </template>
               </el-table-column>
             </el-table>
-          </el-form-item>
-          <el-form-item label="题目来源" prop="source">
+          </x-flex>
+        </el-form-item>
+
+        <x-flex :size="[20, 0]">
+          <el-form-item class="field-lg" label="题目来源" prop="source">
             <el-input
               v-model="problem.source"
-              placeholder="可选，例如：此题来源于洛谷 P1000"
+              placeholder="可选，例如：洛谷 P1000"
               clearable
               maxlength="255"
               show-word-limit
             />
           </el-form-item>
-          <el-form-item label="判题方式" prop="judgeMode">
+          <el-form-item class="field-sm" label="判题方式" prop="judgeMode">
             <el-radio-group v-model="problem.judgeMode">
-              <el-tooltip content="按测试数据运行程序，并比对输出结果。" placement="top">
-                <el-radio-button value="default">普通判题</el-radio-button>
-              </el-tooltip>
-              <el-tooltip content="使用专用校验程序判断答案，适合多解或自定义误差等情况。" placement="top">
-                <el-radio-button value="spj">特殊判题</el-radio-button>
-              </el-tooltip>
-              <el-tooltip content="用户程序与交互程序交换输入输出。暂未支持。" placement="top">
-                <el-radio-button value="interactive" disabled>交互判题</el-radio-button>
-              </el-tooltip>
+              <el-radio-button value="default">普通判题</el-radio-button>
+              <el-radio-button value="spj">特殊判题</el-radio-button>
+              <el-radio-button value="interactive" disabled>交互判题</el-radio-button>
             </el-radio-group>
           </el-form-item>
-          <el-form-item v-if="problem.judgeMode === 'spj'" prop="spjCode">
+        </x-flex>
+
+        <el-form-item v-if="problem.judgeMode === 'spj'" prop="spjCode">
+          <div class="full-width">
             <SpjEditor
               :key="`${mode}-${problemId}`"
               v-model:code="problem.spjCode"
@@ -234,49 +236,53 @@
               :disabled="saving"
               @busy="spjCompiling = $event"
             />
-          </el-form-item>
-        </el-form>
-      </x-flex>
+          </div>
+        </el-form-item>
+      </el-form>
+
       <template #footer>
-        <el-button
-          size="large"
-          type="primary"
-          :loading="saving"
-          :disabled="loading || loadFailed || spjCompiling"
-          @click="onSubmitProblem"
-        >
-          {{ mode === 'edit' ? '更新' : '保存' }}
-        </el-button>
-        <el-popconfirm v-if="mode === 'add'" title="清空当前内容及本地草稿？" @confirm="handleDiscardDraft">
-          <template #reference>
-            <el-button size="large" type="warning" :disabled="saving">清空</el-button>
-          </template>
-        </el-popconfirm>
+        <x-flex class="form-actions" :size="8">
+          <el-popconfirm v-if="mode === 'add'" title="清空当前内容及本地草稿？" @confirm="handleDiscardDraft">
+            <template #reference>
+              <el-button plain :disabled="saving">清空</el-button>
+            </template>
+          </el-popconfirm>
+          <el-button
+            type="primary"
+            :loading="saving"
+            :disabled="loading || loadFailed || spjCompiling"
+            @click="onSubmitProblem"
+          >
+            {{ mode === 'edit' ? '更新' : '保存' }}
+          </el-button>
+        </x-flex>
       </template>
     </el-card>
-  </div>
+  </x-flex>
 </template>
 
 <script setup lang="ts">
+//import
 import { referencedImageIds } from '@/hooks/useFileImages';
-import { computed, ref, defineAsyncComponent, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
-import { ElMessage } from "element-plus";
-import type { FormInstance, FormRules } from "element-plus";
-import { useRoute, useRouter } from "vue-router";
+import { computed, ref, defineAsyncComponent, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { ElMessage } from 'element-plus';
+import type { FormInstance, FormRules } from 'element-plus';
+import { useRoute, useRouter } from 'vue-router';
 import { addProblem, updateProblem, getAdminProblemById } from '@/api/problem';
 import { getTagsList } from '@/api/problem/tag';
 import type { Tag } from '@/types/problem/tag';
 import type { ProblemDTO } from '@/types/problem';
-import { PROBLEM_DIFFICULTIES, PROBLEM_VISIBILITY } from "@/constants/problem";
-import { isDraftRecord, useLocalDraft } from "@/hooks/useLocalDraft";
-import { useAsyncChange } from "@/hooks/async/useAsyncChange";
-import { useRemoteProblemStore } from "@/stores/remoteProblem";
+import { PROBLEM_DIFFICULTIES, PROBLEM_VISIBILITY } from '@/constants/problem';
+import { isDraftRecord, useLocalDraft } from '@/hooks/useLocalDraft';
+import { useAsyncChange } from '@/hooks/async/useAsyncChange';
+import { useRemoteProblemStore } from '@/stores/remoteProblem';
+
 const MarkdownEidt = defineAsyncComponent(
-  () => import("@/components/common/markdown/MarkdownEidt.vue")
+  () => import('@/components/common/markdown/MarkdownEidt.vue'),
 );
 const SpjEditor = defineAsyncComponent(() => import('@/components/admin/SpjEditor.vue'));
 
-type ProblemForm = Omit<ProblemDTO, "source" | "timeLimit" | "memoryLimit" | "spjLanguage" | "spjCode"> & {
+type ProblemForm = Omit<ProblemDTO, 'source' | 'timeLimit' | 'memoryLimit' | 'spjLanguage' | 'spjCode'> & {
   id: number | null;
   spjLanguage: string;
   spjCode: string;
@@ -286,11 +292,10 @@ type ProblemForm = Omit<ProblemDTO, "source" | "timeLimit" | "memoryLimit" | "sp
   memoryLimit: number | null | undefined;
 };
 
+//data
 const route = useRoute();
 const router = useRouter();
 const remoteStore = useRemoteProblemStore();
-const media = window.matchMedia('(max-width: 767px)');
-const isNarrow = ref(media.matches);
 const loading = ref(false);
 const { pending: saving, beforeChange: saveProblem } = useAsyncChange();
 const loadFailed = ref(false);
@@ -304,9 +309,6 @@ const mode = ref('add');
 const problemId = ref<number | null>(null);
 const tagList = ref<Tag[]>([]);
 const problem = ref<ProblemForm>(handleCreateForm());
-function onImageUploaded(id: string) {
-  (problem.value.fileIds ??= []).push(id);
-}
 
 let revision = 0;
 const draftActive = ref(false);
@@ -332,136 +334,112 @@ const localDraft = useLocalDraft<ProblemDraft>(
   },
 );
 
+//methods
+function onImageUploaded(id: string) {
+  (problem.value.fileIds ??= []).push(id);
+}
+
 function handleDiscardDraft() {
   problem.value = handleCreateForm();
   localDraft.clear();
   nextTick(() => formRef.value?.clearValidate());
 }
 
-//验证测试用例
 const validateTestCases = (_rule: unknown, value: ProblemForm['problemCaseList'], callback: (error?: Error) => void) => {
   if (value.length > 3) {
-    callback(new Error("最多设置3组题面样例"));
-  } else {
-    // 验证每个测试用例的内容长度
-    for (let i = 0; i < value.length; i++) {
-      const testCase = value[i];
-      if (testCase.input && testCase.input.length > 200) {
-        callback(new Error(`第${i + 1}个测试样例输入内容长度不能超过200`));
-        return;
-      }
-      if (testCase.output && testCase.output.length > 200) {
-        callback(new Error(`第${i + 1}个测试样例输出内容长度不能超过200`));
-        return;
-      }
-      if (testCase.note && testCase.note.length > 200) {
-        callback(new Error(`第${i + 1}个测试样例备注内容长度不能超过200`));
-        return;
-      }
-    }
-    callback();
+    callback(new Error('最多设置3组题面样例'));
+    return;
   }
+  for (let i = 0; i < value.length; i++) {
+    const testCase = value[i];
+    if (testCase.input && testCase.input.length > 200) {
+      callback(new Error(`第${i + 1}个测试样例输入内容长度不能超过200`));
+      return;
+    }
+    if (testCase.output && testCase.output.length > 200) {
+      callback(new Error(`第${i + 1}个测试样例输出内容长度不能超过200`));
+      return;
+    }
+    if (testCase.note && testCase.note.length > 200) {
+      callback(new Error(`第${i + 1}个测试样例备注内容长度不能超过200`));
+      return;
+    }
+  }
+  callback();
 };
-//表单验证规则
+
 const rules = computed<FormRules<ProblemForm>>(() => ({
   problemId: mode.value === 'add' ? [
-    { required: true, message: "请输入题目展示ID", trigger: "blur" },
-    { pattern: /^[A-Za-z0-9_]{1,15}$/, message: "仅支持1～15位英文字母、数字或下划线", trigger: "blur" },
+    { required: true, message: '请输入题目展示ID', trigger: 'blur' },
+    { pattern: /^[A-Za-z0-9_]{1,15}$/, message: '仅支持1～15位英文字母、数字或下划线', trigger: 'blur' },
   ] : [],
   title: [
-    { required: true, message: "题目标题不能为空", trigger: "blur" },
-    { max: 50, message: "题目标题长度不能超过50个字符", trigger: "blur" },
+    { required: true, message: '题目标题不能为空', trigger: 'blur' },
+    { max: 50, message: '题目标题长度不能超过50个字符', trigger: 'blur' },
   ],
-  content: [{ required: true, message: "题干不能为空", trigger: "blur" }],
+  content: [{ required: true, message: '题干不能为空', trigger: 'blur' }],
   input: [
-    { required: true, message: "输入描述不能为空", trigger: "blur" },
-    { max: 2000, message: "输入描述长度不能超过2000字符", trigger: "blur" },
+    { required: true, message: '输入描述不能为空', trigger: 'blur' },
+    { max: 2000, message: '输入描述长度不能超过2000字符', trigger: 'blur' },
   ],
   output: [
-    { required: true, message: "输出描述不能为空", trigger: "blur" },
-    { max: 2000, message: "输出描述长度不能超过2000字符", trigger: "blur" },
+    { required: true, message: '输出描述不能为空', trigger: 'blur' },
+    { max: 2000, message: '输出描述长度不能超过2000字符', trigger: 'blur' },
   ],
   source: [
-    { max: 255, message: "题目来源长度不能超过255个字符", trigger: "blur" },
+    { max: 255, message: '题目来源长度不能超过255个字符', trigger: 'blur' },
   ],
   difficulty: [
-    { required: true, message: "请选择题目难度", trigger: "change" },
-    {
-      type: "number",
-      min: 1,
-      max: 5,
-      message: "难度参数非法",
-      trigger: "change",
-    },
+    { required: true, message: '请选择题目难度', trigger: 'change' },
+    { type: 'number', min: 1, max: 5, message: '难度参数非法', trigger: 'change' },
   ],
   judgeMode: [
-    { required: true, message: "请选择题目判题方式", trigger: "change" },
-    { type: "enum", enum: ['default', 'spj'], message: "目前仅支持普通判题和特殊判题", trigger: "change" },
+    { required: true, message: '请选择题目判题方式', trigger: 'change' },
+    { type: 'enum', enum: ['default', 'spj'], message: '目前仅支持普通判题和特殊判题', trigger: 'change' },
   ],
   spjCode: problem.value.judgeMode === 'spj' ? [
     { required: true, whitespace: true, message: '请输入 SPJ 源码', trigger: 'blur' },
     { max: 65535, message: 'SPJ 源码不能超过65535个字符', trigger: 'blur' },
   ] : [],
   visibility: [
-    { required: true, message: "请选择题目可见性", trigger: "change" },
-    {
-      type: "number",
-      min: 1,
-      max: 3,
-      message: "可见性参数非法",
-      trigger: "change",
-    },
+    { required: true, message: '请选择题目可见性', trigger: 'change' },
+    { type: 'number', min: 1, max: 3, message: '可见性参数非法', trigger: 'change' },
   ],
   openCaseResult: [
-    {
-      required: true,
-      message: "请设置是否允许查看测试样例结果",
-      trigger: "change",
-    },
+    { required: true, message: '请设置是否允许查看测试样例结果', trigger: 'change' },
   ],
   timeLimit: [
-    { required: true, message: "请设定时间限制", trigger: "blur" },
-    {
-      type: "number",
-      min: 1000,
-      max: 10000,
-      message: "时间限制必须在1000ms到10000ms之间",
-      trigger: "blur",
-    },
+    { required: true, message: '请设定时间限制', trigger: 'blur' },
+    { type: 'number', min: 1000, max: 10000, message: '时间限制必须在1000ms到10000ms之间', trigger: 'blur' },
   ],
   memoryLimit: [
-    { required: true, message: "请设定内存限制", trigger: "blur" },
-    {
-      type: "number",
-      min: 256,
-      max: 1024,
-      message: "内存限制必须在256MB到1024MB之间",
-      trigger: "blur",
-    },
+    { required: true, message: '请设定内存限制', trigger: 'blur' },
+    { type: 'number', min: 256, max: 1024, message: '内存限制必须在256MB到1024MB之间', trigger: 'blur' },
   ],
-  problemCaseList: [{ validator: validateTestCases, trigger: "blur" }],
-  tagList: [{ type: "array", max: 5, message: "最多设置5个标签", trigger: "change" }],
+  problemCaseList: [{ validator: validateTestCases, trigger: 'blur' }],
+  tagList: [{ type: 'array', max: 5, message: '最多设置5个标签', trigger: 'change' }],
 }));
 
-//添加题面测试用例
 const onAddCase = () => {
   if (problem.value.problemCaseList.length >= 3) {
-    ElMessage.error("最多设置3组题面样例");
+    ElMessage.error('最多设置3组题面样例');
     return;
   }
-  problem.value.problemCaseList.push({ input: "", output: "", note: "" });
+  problem.value.problemCaseList.push({ input: '', output: '', note: '' });
 };
-//删除题面测试用例
+
 const onRemoveCase = (index: number) => {
   problem.value.problemCaseList.splice(index, 1);
 };
-//提交题目（新增或编辑）
+
 const onSubmitProblem = async () => {
   const form = formRef.value;
   const contentEditor = contentEditorRef.value;
   const inputEditor = inputEditorRef.value;
   const outputEditor = outputEditorRef.value;
-  if (!form || !contentEditor || !inputEditor || !outputEditor || saving.value || spjCompiling.value || loading.value || loadFailed.value) return;
+  if (!form || !contentEditor || !inputEditor || !outputEditor || saving.value || spjCompiling.value || loading.value || loadFailed.value) {
+    return;
+  }
   const current = revision;
   await saveProblem(async () => {
     await form.validate();
@@ -504,18 +482,17 @@ const handleLoadTags = async () => {
   }
 };
 
-// 每次新增使用独立的空表单，提示文字不作为实际正文或样例提交。
 function handleCreateForm(): ProblemForm {
   return {
     id: null,
-    problemId: "",
-    title: "",
-    content: "",
-    input: "",
-    output: "",
-    source: "",
+    problemId: '',
+    title: '',
+    content: '',
+    input: '',
+    output: '',
+    source: '',
     difficulty: 1,
-    judgeMode: "default",
+    judgeMode: 'default',
     spjLanguage: 'C++',
     spjCode: '',
     visibility: PROBLEM_VISIBILITY.PRIVATE,
@@ -548,14 +525,14 @@ const handleLoadProblem = async () => {
       input: data.input,
       output: data.output,
       visibility: data.visibility,
-      source: data.source ?? "",
+      source: data.source ?? '',
       difficulty: data.difficulty,
       judgeMode: data.judgeMode,
       spjLanguage: data.spjLanguage ?? 'C++',
       spjCode: data.spjCode ?? '',
       openCaseResult: data.openCaseResult,
       timeLimit: data.timeLimit,
-      memoryLimit: Math.round(data.memoryLimit / 1024), // 后端KiB转换为表单MiB
+      memoryLimit: Math.round(data.memoryLimit / 1024),
       problemCaseList: data.problemCaseList ?? [],
       tagList: data.tagList ?? [],
     };
@@ -566,7 +543,6 @@ const handleLoadProblem = async () => {
   }
 };
 
-// 切换题目或回到新增页时，使旧请求失效，避免覆盖正在编辑的表单。
 watch(() => [route.name, route.params.id], () => {
   localDraft.flush();
   draftActive.value = false;
@@ -589,7 +565,7 @@ watch(() => [route.name, route.params.id], () => {
       const draft = remoteStore.draft;
       remoteStore.draft = null;
       if (draft) {
-        const { notice, ...fields } = draft;
+        const { notice: _remoteNotice, ...fields } = draft;
         problem.value = {
           ...problem.value,
           ...fields,
@@ -602,28 +578,34 @@ watch(() => [route.name, route.params.id], () => {
   }
 }, { immediate: true });
 
-const onScreenChange = (event: MediaQueryListEvent) => {
-  isNarrow.value = event.matches;
-};
-
 onMounted(() => {
   handleLoadTags();
-  media.addEventListener('change', onScreenChange);
 });
+
 onBeforeUnmount(() => {
   revision++;
-  media.removeEventListener('change', onScreenChange);
 });
 </script>
 
+<style scoped src="@/assets/styles/admin-page.css"></style>
+
 <style scoped>
-.container {
+.full-width {
   width: 100%;
-  height: 100%;
 }
-@media screen and (min-width: 1024px) {
-  .container {
-    padding: 15px 5%;
-  }
+
+.field-xs {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.field-sm {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.field-lg {
+  flex: 2 1 360px;
+  min-width: 0;
 }
 </style>

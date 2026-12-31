@@ -1,0 +1,88 @@
+/*
+ * 管理端通用页面与列表布局样式，由各管理页通过 scoped src 引入
+ */
+.admin-page {
+  box-sizing: border-box;
+  padding: 16px;
+}
+
+.admin-list-page {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 16px;
+}
+
+.filter-card {
+  flex: none;
+}
+
+.list-card {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto minmax(8rem, 1fr) auto;
+  min-height: min-content;
+}
+
+.list-card :deep(.el-card__body) {
+  contain: size;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.filter-select {
+  width: 140px;
+}
+
+.filter-form :deep(.el-form-item) {
+  margin-bottom: 0;
+}
+
+.filter-actions,
+.list-actions {
+  margin-inline-start: auto;
+}
+
+.admin-page .x-flex > .el-button + .el-button,
+.admin-list-page .x-flex > .el-button + .el-button {
+  margin-left: 0;
+}
+
+.row-actions :deep(.el-button > span),
+.list-actions :deep(.el-button.is-circle > span) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.row-actions > span {
+  display: inline-flex;
+}
+
+.pagination {
+  justify-content: safe flex-end;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.form-actions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .admin-page,
+  .admin-list-page {
+    padding: 12px;
+  }
+
+  .filter-form :deep(.el-form-item) {
+    width: 100%;
+  }
+
+  .filter-select {
+    width: 100%;
+  }
+}
