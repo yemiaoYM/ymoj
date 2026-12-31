@@ -12,7 +12,7 @@
 import { useThemeStore } from '@/stores/theme';
 
 import logoImage from '@/assets/image/ymoj-logo.webp';
-import darkLogoImage from '@/assets/image/ymoj-logo-dark.webp';
+import darkLogoImage from '@/assets/image/ymoj-logo-dark.svg';
 
 const theme = useThemeStore();
 
