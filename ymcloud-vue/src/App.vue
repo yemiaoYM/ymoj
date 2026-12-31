@@ -59,6 +59,7 @@ onMounted(async () => {
 
 <style src="@/assets/styles/theme.css"></style>
 <style src="@/assets/styles/content-theme.css"></style>
+<style src="@/assets/styles/skeleton.css"></style>
 
 <style>
 *,

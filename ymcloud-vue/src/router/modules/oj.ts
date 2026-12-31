@@ -100,6 +100,13 @@ const ojRoutes = [
         component: () => import('@/views/oj/status/StatusDetail.vue'),
         meta: { title: 'Submission Detail', requireLogin: true }
       },
+      // 排名列表
+      {
+        path: 'rank',
+        name: 'RankList',
+        component: () => import('@/views/oj/rank/RankList.vue'),
+        meta: { title: 'Rank' }
+      },
       // 关于
       {
         path: 'about',

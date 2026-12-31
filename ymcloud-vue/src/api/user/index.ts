@@ -9,6 +9,8 @@ import type {
   UpdateUserPasswordDTO,
   UpdateUserEmailDTO,
   UserAcRankVO,
+  UserRankVO,
+  UserRankPageQuery,
   AdminUserPageQuery,
   User,
   UserDTO,
@@ -102,6 +104,19 @@ export function getUserAcRank() {
   return request<ApiResult<UserAcRankVO[]>>({
     url: '/public/user-ac-rank',
     method: 'GET'
+  });
+}
+
+/**
+ * 分页获取全站用户排行榜
+ * @param params 分页与关键字查询参数
+ * @returns 包含排行榜分页结果的完整响应
+ */
+export function getUserRankList(params: UserRankPageQuery) {
+  return request<ApiResult<PageVO<UserRankVO>>>({
+    url: '/public/ranks',
+    method: 'GET',
+    params,
   });
 }
 

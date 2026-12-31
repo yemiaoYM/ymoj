@@ -16,7 +16,119 @@
         </x-flex>
       </template>
 
-      <el-skeleton v-if="loading" animated :rows="8" />
+      <template v-if="loading">
+        <el-skeleton v-if="showSkeleton" class="ym-skeleton-fade" animated>
+          <template #template>
+            <div class="editor-sk-form">
+              <x-flex :size="[20, 18]">
+                <div class="field-sm editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 60px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="field-lg editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 44px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+              </x-flex>
+
+              <x-flex :size="[20, 18]">
+                <div class="field-xs editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 92px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="field-xs editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 96px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="field-xs editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 40px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="field-xs editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 40px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+              </x-flex>
+
+              <x-flex align="flex-end" :size="[20, 18]">
+                <div class="field-lg editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 40px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="field-xs editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 88px; height: 16px;" />
+                  <x-flex align="center" style="height: 32px;">
+                    <el-skeleton-item variant="rect" style="width: 40px; height: 20px; border-radius: 10px;" />
+                  </x-flex>
+                </div>
+              </x-flex>
+
+              <div v-for="(height, idx) in editorHeights" :key="idx" class="editor-sk-item">
+                <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                <div class="editor-sk-md">
+                  <div class="editor-sk-md-bar">
+                    <el-skeleton-item v-for="btnIdx in 9" :key="btnIdx" variant="rect" style="width: 28px; height: 22px; border-radius: 4px;" />
+                  </div>
+                  <div class="editor-sk-md-body" :style="{ height: `${height}px` }">
+                    <el-skeleton-item variant="text" style="width: 52%; height: 16px;" />
+                    <el-skeleton-item variant="text" style="width: 88%; height: 16px;" />
+                    <el-skeleton-item variant="text" style="width: 72%; height: 16px;" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="editor-sk-item">
+                <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                <x-flex justify="flex-end">
+                  <el-skeleton-item variant="button" style="width: 96px; height: 32px; border-radius: 4px;" />
+                </x-flex>
+                <div class="ym-sk-table editor-sk-cases">
+                  <div class="ym-sk-table-head">
+                    <div class="ym-sk-cell editor-sk-case-col">
+                      <el-skeleton-item variant="text" style="width: 36px; height: 14px;" />
+                    </div>
+                    <div class="ym-sk-cell editor-sk-case-col">
+                      <el-skeleton-item variant="text" style="width: 36px; height: 14px;" />
+                    </div>
+                    <div class="ym-sk-cell editor-sk-case-col">
+                      <el-skeleton-item variant="text" style="width: 36px; height: 14px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center editor-sk-case-act">
+                      <el-skeleton-item variant="text" style="width: 32px; height: 14px;" />
+                    </div>
+                  </div>
+                  <div class="ym-sk-table-row editor-sk-case-row">
+                    <div class="ym-sk-cell editor-sk-case-col">
+                      <el-skeleton-item variant="rect" style="width: 100%; height: 52px; border-radius: 4px;" />
+                    </div>
+                    <div class="ym-sk-cell editor-sk-case-col">
+                      <el-skeleton-item variant="rect" style="width: 100%; height: 52px; border-radius: 4px;" />
+                    </div>
+                    <div class="ym-sk-cell editor-sk-case-col">
+                      <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center editor-sk-case-act">
+                      <el-skeleton-item variant="text" style="width: 24px; height: 18px;" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <x-flex :size="[20, 18]">
+                <div class="field-lg editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="field-sm editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 240px; max-width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+              </x-flex>
+            </div>
+          </template>
+        </el-skeleton>
+        <div v-else class="ym-skeleton-hold problem-editor-hold" aria-hidden="true" />
+      </template>
       <el-alert v-else-if="loadFailed" title="题目加载失败，请重试" type="error" :closable="false">
         <el-button text type="primary" @click="handleLoadProblem">重新加载</el-button>
       </el-alert>
@@ -275,6 +387,7 @@ import type { ProblemDTO } from '@/types/problem';
 import { PROBLEM_DIFFICULTIES, PROBLEM_VISIBILITY } from '@/constants/problem';
 import { isDraftRecord, useLocalDraft } from '@/hooks/useLocalDraft';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
+import { useDelayedLoading } from '@/hooks/async/useDelayedLoading';
 import { useRemoteProblemStore } from '@/stores/remoteProblem';
 
 const MarkdownEidt = defineAsyncComponent(
@@ -296,7 +409,9 @@ type ProblemForm = Omit<ProblemDTO, 'source' | 'timeLimit' | 'memoryLimit' | 'sp
 const route = useRoute();
 const router = useRouter();
 const remoteStore = useRemoteProblemStore();
+const editorHeights = [300, 220, 220];
 const loading = ref(false);
+const showSkeleton = useDelayedLoading(loading);
 const { pending: saving, beforeChange: saveProblem } = useAsyncChange();
 const loadFailed = ref(false);
 const tagsFailed = ref(false);
@@ -607,5 +722,65 @@ onBeforeUnmount(() => {
 .field-lg {
   flex: 2 1 360px;
   min-width: 0;
+}
+
+.problem-editor-hold {
+  min-height: 1450px;
+}
+
+.editor-sk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.editor-sk-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor-sk-md {
+  width: 100%;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--el-border-radius-base);
+  overflow: hidden;
+}
+
+.editor-sk-md-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  background-color: var(--el-fill-color-lighter);
+}
+
+.editor-sk-md-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.editor-sk-cases {
+  border: 1px solid var(--el-table-border-color, var(--el-border-color-lighter));
+  border-bottom: none;
+}
+
+.editor-sk-case-row {
+  min-height: 76px;
+}
+
+.editor-sk-case-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.editor-sk-case-act {
+  width: 76px;
+  flex-shrink: 0;
 }
 </style>

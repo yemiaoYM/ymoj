@@ -266,6 +266,50 @@ export type UserAcRankVO = {
 };
 
 /**
+ * 全站公开排行榜单行数据
+ */
+export type UserRankVO = {
+  /**
+   * 全局排名，从 1 开始
+   */
+  rank: number;
+  /**
+   * 用户名
+   */
+  username: string;
+  /**
+   * 用户昵称
+   */
+  nickname: string | null;
+  /**
+   * 用户头像
+   */
+  avatar: string | null;
+  /**
+   * 所属学校
+   */
+  school: string | null;
+  /**
+   * 已通过的不同题目数量
+   */
+  acCount: number;
+  /**
+   * 总提交次数
+   */
+  totalCount: number;
+};
+
+/**
+ * 全站公开排行榜查询条件
+ */
+export type UserRankPageQuery = PageQuery & {
+  /**
+   * 搜索关键字，匹配用户名、昵称或学校
+   */
+  keyword?: string;
+};
+
+/**
  * 修改个人资料参数
  */
 export type UpdateUserProfileDTO = {

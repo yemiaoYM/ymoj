@@ -1,8 +1,73 @@
 <template>
   <div class="container">
-    <el-card v-if="dataLoading">
-      <el-skeleton :rows="15" animated />
-    </el-card>
+    <template v-if="dataLoading">
+      <el-skeleton v-if="showSkeleton" class="ym-skeleton-fade" animated>
+        <template #template>
+          <x-flex vertical>
+            <div class="status-sk-banner">
+              <el-skeleton-item variant="circle" style="width: 28px; height: 28px; flex-shrink: 0;" />
+              <div class="status-sk-banner-body">
+                <el-skeleton-item variant="h1" style="width: 180px; height: 24px;" />
+                <div class="status-sk-banner-meta">
+                  <el-skeleton-item variant="text" style="width: 120px; height: 18px;" />
+                  <el-skeleton-item variant="text" style="width: 120px; height: 18px;" />
+                </div>
+              </div>
+            </div>
+
+            <el-card>
+              <el-skeleton-item variant="h3" style="width: 112px; height: 22px; margin-bottom: 16px;" />
+              <div class="status-sk-desc-grid">
+                <div v-for="(width, idx) in descItemWidths" :key="idx" class="status-sk-desc-item">
+                  <el-skeleton-item variant="text" style="width: 56px; height: 14px; flex-shrink: 0;" />
+                  <el-skeleton-item
+                    :variant="idx === 3 || idx === 8 ? 'rect' : 'text'"
+                    :style="idx === 3 || idx === 8
+                      ? { width, height: '28px', borderRadius: '4px' }
+                      : { width, height: '16px' }"
+                  />
+                </div>
+              </div>
+            </el-card>
+
+            <el-card>
+              <template #header>
+                <el-skeleton-item variant="text" style="width: 88px; height: 18px;" />
+              </template>
+              <div class="test-case-list status-sk-case-grid">
+                <div v-for="idx in 6" :key="idx" class="status-sk-case">
+                  <el-skeleton-item variant="text" style="width: 56px; height: 15px;" />
+                  <el-skeleton-item variant="text" style="width: 96px; height: 22px;" />
+                  <el-skeleton-item variant="text" style="width: 112px; height: 15px;" />
+                  <el-skeleton-item variant="text" style="width: 60px; height: 22px;" />
+                </div>
+              </div>
+            </el-card>
+
+            <el-card>
+              <template #header>
+                <el-skeleton-item variant="text" style="width: 72px; height: 18px;" />
+              </template>
+              <div class="status-sk-code">
+                <el-skeleton-item
+                  v-for="(width, idx) in codeLineWidths"
+                  :key="idx"
+                  variant="text"
+                  :style="{ width, height: '16px' }"
+                />
+              </div>
+              <template #footer>
+                <x-flex :size="12">
+                  <el-skeleton-item variant="button" style="width: 112px; height: 40px; border-radius: 4px;" />
+                  <el-skeleton-item variant="button" style="width: 112px; height: 40px; border-radius: 4px;" />
+                </x-flex>
+              </template>
+            </el-card>
+          </x-flex>
+        </template>
+      </el-skeleton>
+      <div v-else class="ym-skeleton-hold status-detail-hold" aria-hidden="true" />
+    </template>
     <x-flex vertical v-else>
       <!-- 状态显示 -->
       <x-flex>
@@ -205,15 +270,19 @@ import {
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
 import useClipboard from "vue-clipboard3";
+import { useDelayedLoading } from '@/hooks/async/useDelayedLoading';
 const CodeHighLight = defineAsyncComponent(
   () => import("@/components/common/CodeHighLight.vue")
 );
 
 //data
+const descItemWidths = ['64px', '140px', '96px', '104px', '56px', '64px', '72px', '64px', '48px', '148px'];
+const codeLineWidths = ['44%', '62%', '36%', '78%', '68%', '52%', '84%', '60%', '42%', '26%'];
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 const dataLoading = ref(true);
+const showSkeleton = useDelayedLoading(dataLoading);
 const shareLoading = ref(false);
 const { toClipboard } = useClipboard();
 const submissionData = ref<SubmissionVO>({} as SubmissionVO);
@@ -223,16 +292,17 @@ onMounted(() => {
   const rawId = route.params.submitID;
   //检查ID是否存在
   if (!rawId) {
+    dataLoading.value = false;
     ElMessage.warning("提交 ID 不能为空");
     return;
   }
   //转换为数字
   const submitId = Number(rawId);
   if (Number.isNaN(submitId) || submitId <= 0) {
+    dataLoading.value = false;
     ElMessage.warning("提交 ID 格式错误");
     return;
   }
-  //dataLoading.value=false;
   //获取提交详情
   initSubmissionInfo(submitId);
 });
@@ -341,6 +411,91 @@ const copyCode = async () => {
 .test-case-box.AC {
   border-color: var(--ym-success-color);
   color: var(--ym-success-color);
+}
+
+.status-detail-hold {
+  min-height: 920px;
+}
+
+.status-sk-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 110px;
+  padding: 20px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background-color: var(--el-fill-color-light);
+}
+
+.status-sk-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+}
+
+.status-sk-banner-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.status-sk-desc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+
+.status-sk-desc-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.status-sk-case-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.status-sk-case {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 118px;
+  padding: 15px 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--el-border-color-lighter);
+  border-left: 3px solid var(--el-border-color);
+  border-radius: 5px;
+  background-color: var(--ym-surface);
+}
+
+.status-sk-code {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.status-sk-code :deep(.el-skeleton__item) {
+  display: block;
+}
+
+@media screen and (max-width: 960px) {
+  .status-sk-desc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 560px) {
+  .status-sk-desc-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media screen and (min-width: 1024px) {

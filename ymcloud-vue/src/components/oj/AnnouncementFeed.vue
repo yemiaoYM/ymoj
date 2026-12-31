@@ -8,7 +8,28 @@
         </x-flex>
       </template>
       <!-- 骨架屏和错误提示-->
-      <el-skeleton v-if="loading && !loaded" animated :rows="6" />
+      <template v-if="loading && !loaded">
+        <el-skeleton v-if="showSkeleton" class="ym-skeleton-fade" animated>
+          <template #template>
+            <div v-for="idx in 3" :key="idx" class="announcement-sk-item">
+              <el-skeleton-item
+                variant="h3"
+                :style="{ width: titleWidths[idx - 1], height: '24px' }"
+              />
+              <el-skeleton-item
+                variant="text"
+                style="width: 168px; height: 16px; margin-top: 10px;"
+              />
+              <div class="announcement-sk-body">
+                <el-skeleton-item variant="text" style="width: 100%; height: 16px;" />
+                <el-skeleton-item variant="text" style="width: 92%; height: 16px;" />
+                <el-skeleton-item variant="text" style="width: 66%; height: 16px;" />
+              </div>
+            </div>
+          </template>
+        </el-skeleton>
+        <div v-else class="ym-skeleton-hold announcement-hold" aria-hidden="true" />
+      </template>
       <el-alert
         v-if="failed"
         class="load-error"
@@ -21,7 +42,7 @@
         <el-button type="primary" link :disabled="loading" @click="onRetry">重新加载</el-button>
       </el-alert>
 
-      <div v-loading="loading && loaded">
+      <div :class="{ 'ym-refreshing': showSkeleton && loaded }">
         <AnnouncementItem
           v-for="announcement in announcements"
           :key="announcement.id"
@@ -54,6 +75,7 @@
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Bell } from '@element-plus/icons-vue';
 import { getAnnouncementTableList } from '@/api/announcement';
+import { useDelayedLoading } from '@/hooks/async/useDelayedLoading';
 import type { PublicAnnouncement } from '@/types/announcement';
 
 const AnnouncementItem = defineAsyncComponent(
@@ -61,13 +83,15 @@ const AnnouncementItem = defineAsyncComponent(
 );
 
 const pageSize = 5;
+const titleWidths = ['56%', '44%', '62%'];
 const sectionRef = ref<HTMLElement>();
 const announcements = ref<PublicAnnouncement[]>([]);
 const pageNo = ref(1);
 const total = ref(0);
-const loading = ref(false);
+const loading = ref(true);
 const loaded = ref(false);
 const failed = ref(false);
+const showSkeleton = useDelayedLoading(loading);
 let requestedPage = 1;
 let disposed = false;
 
@@ -133,8 +157,23 @@ onBeforeUnmount(() => {
 .announcement-section :deep(.el-card__body) {
   padding: 0 20px;
 }
-.announcement-section :deep(.el-skeleton) {
+.announcement-hold {
+  min-height: 548px;
+}
+.announcement-sk-item {
   padding: 24px 0;
+}
+.announcement-sk-item + .announcement-sk-item {
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.announcement-sk-item :deep(.el-skeleton__item) {
+  display: block;
+}
+.announcement-sk-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
 }
 .load-error {
   margin: 20px 0;
@@ -145,6 +184,9 @@ onBeforeUnmount(() => {
   }
   .announcement-section :deep(.el-card__body) {
     padding: 0 16px;
+  }
+  .announcement-sk-item {
+    padding: 20px 0;
   }
 }
 </style>

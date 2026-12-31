@@ -18,4 +18,74 @@
             u.id
         LIMIT 10;
     </select>
+
+    <resultMap id="userRankMap" type="com.ymcloud.pojo.vo.oj.UserRankVO" autoMapping="true">
+        <result column="rank_num" property="rank"/>
+    </resultMap>
+
+    <select id="countUserRanks" resultType="long">
+        <bind name="enabledStatus" value="@com.ymcloud.pojo.enums.UserStatus@OK.getCode()"/>
+        SELECT COUNT(*)
+        FROM user u
+        WHERE u.status = #{enabledStatus}
+        <if test="keyword != null and keyword != ''">
+            AND (
+                u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.nickname LIKE CONCAT('%', #{keyword}, '%')
+                OR u.school LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+    </select>
+
+    <select id="selectUserRanks" resultMap="userRankMap">
+        <bind name="enabledStatus" value="@com.ymcloud.pojo.enums.UserStatus@OK.getCode()"/>
+        SELECT
+            ranked.rank_num,
+            ranked.username,
+            ranked.nickname,
+            ranked.avatar,
+            ranked.school,
+            ranked.ac_count AS acCount,
+            ranked.total_count AS totalCount
+        FROM (
+            SELECT
+                ROW_NUMBER() OVER (
+                    ORDER BY
+                        COALESCE(ac.ac_count, 0) DESC,
+                        (COALESCE(ac.ac_count, 0) > 0) DESC,
+                        CASE WHEN COALESCE(ac.ac_count, 0) > 0 THEN COALESCE(j.total_count, 0) ELSE 0 END ASC,
+                        COALESCE(j.total_count, 0) DESC,
+                        u.id ASC
+                ) AS rank_num,
+                u.username,
+                u.nickname,
+                u.avatar,
+                u.school,
+                COALESCE(ac.ac_count, 0) AS ac_count,
+                COALESCE(j.total_count, 0) AS total_count
+            FROM user u
+            LEFT JOIN (
+                SELECT user_id, COUNT(DISTINCT problem_id) AS ac_count
+                FROM user_acproblem
+                GROUP BY user_id
+            ) ac ON ac.user_id = u.id
+            LEFT JOIN (
+                SELECT user_id, COUNT(*) AS total_count
+                FROM judge
+                GROUP BY user_id
+            ) j ON j.user_id = u.id
+            WHERE u.status = #{enabledStatus}
+        ) ranked
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    ranked.username LIKE CONCAT('%', #{keyword}, '%')
+                    OR ranked.nickname LIKE CONCAT('%', #{keyword}, '%')
+                    OR ranked.school LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY ranked.rank_num ASC
+        LIMIT #{offset}, #{limit}
+    </select>
 </mapper>

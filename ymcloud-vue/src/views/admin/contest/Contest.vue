@@ -16,7 +16,78 @@
         </x-flex>
       </template>
 
-      <el-skeleton v-if="loading" animated :rows="8" />
+      <template v-if="loading">
+        <el-skeleton v-if="showSkeleton" class="ym-skeleton-fade" animated>
+          <template #template>
+            <div class="editor-sk-form">
+              <div class="editor-sk-item">
+                <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+              </div>
+
+              <div class="editor-sk-item">
+                <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                <x-flex align="center" :size="16">
+                  <el-skeleton-item class="contest-cover" variant="image" />
+                  <x-flex align="center" :size="8">
+                    <el-skeleton-item variant="button" style="width: 104px; height: 32px; border-radius: 4px;" />
+                    <el-skeleton-item variant="button" style="width: 88px; height: 32px; border-radius: 4px;" />
+                  </x-flex>
+                </x-flex>
+              </div>
+
+              <x-flex :size="[20, 18]">
+                <div class="contest-field editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="contest-field editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+              </x-flex>
+
+              <x-flex :size="[20, 18]">
+                <div class="contest-field editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="contest-field editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="contest-field editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 32px; border-radius: 4px;" />
+                </div>
+                <div class="contest-field editor-sk-item">
+                  <el-skeleton-item variant="text" style="width: 82px; height: 16px;" />
+                  <x-flex align="center" :size="20" style="height: 32px;">
+                    <el-skeleton-item variant="text" style="width: 44px; height: 18px;" />
+                    <el-skeleton-item variant="text" style="width: 44px; height: 18px;" />
+                  </x-flex>
+                </div>
+              </x-flex>
+
+              <div class="editor-sk-item">
+                <el-skeleton-item variant="text" style="width: 68px; height: 16px;" />
+                <div class="editor-sk-md">
+                  <div class="editor-sk-md-bar">
+                    <el-skeleton-item v-for="idx in 9" :key="idx" variant="rect" style="width: 28px; height: 22px; border-radius: 4px;" />
+                  </div>
+                  <div class="editor-sk-md-body">
+                    <el-skeleton-item variant="text" style="width: 46%; height: 16px;" />
+                    <el-skeleton-item variant="text" style="width: 88%; height: 16px;" />
+                    <el-skeleton-item variant="text" style="width: 76%; height: 16px;" />
+                    <el-skeleton-item variant="text" style="width: 62%; height: 16px;" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </el-skeleton>
+        <div v-else class="ym-skeleton-hold contest-editor-hold" aria-hidden="true" />
+      </template>
       <el-alert v-else-if="loadFailed" title="比赛加载失败，请重试" type="error" :closable="false">
         <el-button text type="primary" @click="loadContestData">重新加载</el-button>
       </el-alert>
@@ -177,6 +248,7 @@ import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import { isDraftRecord, useLocalDraft } from '@/hooks/useLocalDraft';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
+import { useDelayedLoading } from '@/hooks/async/useDelayedLoading';
 import { useRoute, useRouter } from 'vue-router';
 import ImageCropUpload from '@/components/common/ImageCropUpload.vue';
 import defaultContest from '@/assets/image/defaultContest.jpg';
@@ -209,6 +281,7 @@ type ContestDraft = Omit<ContestForm, 'password'>;
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
+const showSkeleton = useDelayedLoading(loading);
 const { pending: saving, beforeChange: saveContest } = useAsyncChange();
 const uploading = ref(false);
 const pendingUpload = ref<Blob | null>(null);
@@ -453,5 +526,47 @@ onBeforeUnmount(() => {
   max-width: 100%;
   aspect-ratio: 1;
   border-radius: var(--el-border-radius-base);
+}
+
+.contest-editor-hold {
+  min-height: 880px;
+}
+
+.editor-sk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.editor-sk-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor-sk-md {
+  width: 100%;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--el-border-radius-base);
+  overflow: hidden;
+}
+
+.editor-sk-md-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  background-color: var(--el-fill-color-lighter);
+}
+
+.editor-sk-md-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 420px;
+  padding: 16px;
+  box-sizing: border-box;
 }
 </style>

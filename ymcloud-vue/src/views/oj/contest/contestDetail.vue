@@ -1,9 +1,65 @@
 <template>
   <div class="contest-container">
     <!-- 加载中 -->
-    <el-card v-if="isLoading">
-      <el-skeleton style="width: 100%" :rows="15" animated />
-    </el-card>
+    <template v-if="isLoading">
+      <el-skeleton v-if="showSkeleton" class="ym-skeleton-fade" animated>
+        <template #template>
+          <x-flex vertical>
+            <el-card>
+              <template #header>
+                <x-flex class="contest-header" justify="center" align="center" :size="16">
+                  <x-flex class="contest-heading" justify="center" align="center" :size="12">
+                    <el-skeleton-item variant="h1" style="width: 260px; max-width: 70%; height: 34px;" />
+                    <el-skeleton-item variant="rect" style="width: 84px; height: 32px; border-radius: 4px;" />
+                  </x-flex>
+                  <el-skeleton-item class="contest-clone-button contest-sk-clone" variant="button" />
+                </x-flex>
+              </template>
+              <x-flex vertical :size="12">
+                <x-flex :size="10" justify="center">
+                  <el-skeleton-item variant="rect" style="width: 68px; height: 32px; border-radius: 4px;" />
+                  <el-skeleton-item variant="rect" style="width: 60px; height: 32px; border-radius: 4px;" />
+                  <el-skeleton-item variant="rect" style="width: 56px; height: 32px; border-radius: 4px;" />
+                  <el-skeleton-item variant="rect" style="width: 68px; height: 32px; border-radius: 4px;" />
+                </x-flex>
+                <x-flex justify="space-between" :size="12">
+                  <el-skeleton-item variant="text" style="width: 210px; max-width: 48%; height: 22px;" />
+                  <el-skeleton-item variant="text" style="width: 210px; max-width: 48%; height: 22px;" />
+                </x-flex>
+                <x-flex justify="center">
+                  <el-skeleton-item variant="text" style="width: 168px; height: 32px;" />
+                </x-flex>
+                <x-flex justify="center">
+                  <el-skeleton-item variant="text" style="width: 112px; height: 22px;" />
+                </x-flex>
+              </x-flex>
+            </el-card>
+
+            <div class="contest-sk-tabs">
+              <el-skeleton-item variant="text" style="width: 54px; height: 18px;" />
+              <el-skeleton-item variant="text" style="width: 54px; height: 18px;" />
+              <el-skeleton-item variant="text" style="width: 54px; height: 18px;" />
+              <el-skeleton-item variant="text" style="width: 54px; height: 18px;" />
+            </div>
+
+            <el-card>
+              <div class="contest-sk-content">
+                <el-skeleton-item variant="h3" style="width: 30%; height: 24px;" />
+                <el-skeleton-item variant="text" style="width: 96%; height: 16px;" />
+                <el-skeleton-item variant="text" style="width: 90%; height: 16px;" />
+                <el-skeleton-item variant="text" style="width: 82%; height: 16px;" />
+                <el-skeleton-item variant="text" style="width: 64%; height: 16px;" />
+                <el-skeleton-item variant="h3" style="width: 24%; height: 22px; margin-top: 12px;" />
+                <el-skeleton-item variant="text" style="width: 94%; height: 16px;" />
+                <el-skeleton-item variant="text" style="width: 86%; height: 16px;" />
+                <el-skeleton-item variant="text" style="width: 58%; height: 16px;" />
+              </div>
+            </el-card>
+          </x-flex>
+        </template>
+      </el-skeleton>
+      <div v-else class="ym-skeleton-hold contest-detail-hold" aria-hidden="true" />
+    </template>
     <!-- 比赛信息 -->
     <x-flex v-else vertical>
       <el-card>
@@ -234,6 +290,7 @@ import {
 import type { ContestVO } from '@/types/contest';
 import { getContestInfo, registerContest } from '@/api/contest';
 import { formatContestMode, formatContestStyle } from "@/utils/utils";
+import { useDelayedLoading } from '@/hooks/async/useDelayedLoading';
 
 const MarkdownPreview = defineAsyncComponent(
   () => import("@/components/common/markdown/MarkdownPreview.vue")
@@ -244,6 +301,7 @@ const userStore = useUserStore();
 const router = useRouter();
 const route = useRoute();
 const isLoading = ref<boolean>(true);
+const showSkeleton = useDelayedLoading(isLoading);
 const cloneVisible = ref(false);
 const contestMenuDisabled = ref<boolean>(false);
 const active = ref<boolean>(true);
@@ -366,6 +424,38 @@ watch(
   right: 0;
   top: 50%;
   transform: translateY(-50%);
+}
+
+.contest-sk-clone {
+  width: 106px;
+  height: 32px;
+  border-radius: 4px;
+}
+
+.contest-sk-tabs {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  height: 40px;
+  padding: 0 20px;
+  background: var(--ym-surface);
+  border-radius: 3px;
+  border-bottom: 2px solid var(--el-border-color-light);
+}
+
+.contest-sk-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.contest-sk-content :deep(.el-skeleton__item) {
+  display: block;
+}
+
+.contest-detail-hold {
+  min-height: 680px;
 }
 
 :deep(.status-list-container) {

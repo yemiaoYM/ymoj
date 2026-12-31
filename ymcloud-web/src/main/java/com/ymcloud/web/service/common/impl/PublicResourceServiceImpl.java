@@ -1,19 +1,24 @@
 package com.ymcloud.web.service.common.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ymcloud.common.constant.LanguageConstants;
 import com.ymcloud.core.web.dao.LanguageEntityService;
 import com.ymcloud.core.web.dao.TagEntityService;
 import com.ymcloud.core.web.dao.UserAcproblemEntityService;
 import com.ymcloud.pojo.entity.Language;
 import com.ymcloud.pojo.entity.Tag;
+import com.ymcloud.pojo.query.oj.RankPageQuery;
+import com.ymcloud.pojo.vo.common.PageVO;
 import com.ymcloud.pojo.vo.oj.LanguageTableVO;
 import com.ymcloud.pojo.vo.oj.UserAcRankVO;
+import com.ymcloud.pojo.vo.oj.UserRankVO;
 import com.ymcloud.web.service.common.PublicResourceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * @Author: Yemiao
@@ -61,5 +66,16 @@ public class PublicResourceServiceImpl implements PublicResourceService {
     @Override
     public List<UserAcRankVO> listUserAcRank() {
         return userAcproblemEntityService.listUserAcRank();
+    }
+
+    /**
+     * 分页查询全站启用用户的通过题数与提交排行榜
+     * @param query 排名分页与搜索参数
+     * @return 排行榜分页响应
+     */
+    @Override
+    public PageVO<UserRankVO> pageUserRanks(RankPageQuery query) {
+        Page<UserRankVO> page = userAcproblemEntityService.pageUserRanks(query);
+        return PageVO.of(page, Function.identity());
     }
 }

@@ -55,6 +55,10 @@
                 <el-icon><Trophy /></el-icon>
                 比赛
               </el-menu-item>
+              <el-menu-item index="/rank">
+                <el-icon><Histogram /></el-icon>
+                排名
+              </el-menu-item>
               <el-menu-item index="/about">
                 <el-icon><InfoFilled /></el-icon>
                 关于
@@ -66,6 +70,7 @@
       <x-flex v-if="!isMobile" class="menu-content" style="height: 100%;">
         <el-menu
           :default-active="activeMenu"
+          :ellipsis="false"
           mode="horizontal"
           router
           active-text-color="#2196f3"
@@ -87,6 +92,10 @@
             <el-icon><Trophy /></el-icon>
             比赛
           </el-menu-item>
+          <el-menu-item index="/rank">
+            <el-icon><Histogram /></el-icon>
+            排名
+          </el-menu-item>
           <el-menu-item index="/about">
             <el-icon><InfoFilled /></el-icon>
             关于
@@ -95,16 +104,20 @@
       </x-flex>
       <x-flex class="r-content" align="center" style="margin-right: 25px;">
         <ThemeSelect v-if="!isMobile" />
-        <el-skeleton v-if="userLoading" class="user-placeholder" animated>
-          <template #template>
-            <x-flex align="center" :size="8" :wrap="false">
-              <el-skeleton-item variant="circle" style="width: 40px; height: 40px;" />
-              <el-skeleton-item variant="text" style="width: 64px; height: 18px;" />
-            </x-flex>
-          </template>
-        </el-skeleton>
+        <template v-if="userLoading">
+          <el-skeleton v-if="showUserSkeleton" class="user-placeholder ym-skeleton-fade" animated>
+            <template #template>
+              <x-flex align="center" :size="10" :wrap="false">
+                <el-skeleton-item variant="circle" style="width: 40px; height: 40px; flex-shrink: 0;" />
+                <el-skeleton-item variant="text" style="width: 68px; height: 18px;" />
+                <el-skeleton-item variant="rect" style="width: 12px; height: 12px; border-radius: 2px;" />
+              </x-flex>
+            </template>
+          </el-skeleton>
+          <div v-else class="user-placeholder-hold" aria-hidden="true" />
+        </template>
         <el-button v-else-if="!isLogin" type="primary" plain round size="large" @click="Login">登录 | 注册</el-button>
-        <x-flex v-else-if="user">
+        <x-flex v-else-if="user" align="center" :size="10" :wrap="false">
           <Avatar
             :src="user.avatar" 
             :text="user.username" 
@@ -139,6 +152,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, defineAsyncComponent 
 import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 import { useAsyncChange } from '@/hooks/async/useAsyncChange';
+import { useDelayedLoading } from '@/hooks/async/useDelayedLoading';
 import { storeToRefs } from 'pinia';
 import { ElMessage } from 'element-plus';
 import { Menu } from '@element-plus/icons-vue';
@@ -151,6 +165,7 @@ const router=useRouter();
 const route=useRoute();
 const { user, token, profileLoading, isLogin } = storeToRefs(userStore);
 const userLoading = computed(() => Boolean(token.value && !user.value && profileLoading.value));
+const showUserSkeleton = useDelayedLoading(userLoading);
 const { pending: loggingOut, beforeChange: logout } = useAsyncChange();
 
 const isMobile = ref<boolean>(window.innerWidth <= 1024);
@@ -232,7 +247,7 @@ const toAdmin=()=>{
   background: transparent;
 }
 .el-menu--horizontal {
-  min-width: 600px;
+  flex-shrink: 0;
 }
 
 /* 抽屉传送到 body；只由内部 el-scrollbar 负责滚动。 */
@@ -245,6 +260,13 @@ const toAdmin=()=>{
   padding: 12px 20px;
 }
 .user-placeholder {
-  width: auto;
+  width: 140px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+}
+.user-placeholder-hold {
+  width: 140px;
+  height: 40px;
 }
 </style>

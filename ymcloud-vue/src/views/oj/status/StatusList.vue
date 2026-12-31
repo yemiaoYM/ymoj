@@ -73,88 +73,176 @@
 
         <!-- 表格展示 -->
         <div>
-          <el-skeleton v-if="loading" style="width: 100%" :rows="10" />
-          <el-table
-            v-else
-            empty-text="暂无相关评测列表"
-            :data="tableData"
-            :row-class-name="tableRowClassName"
-            stripe
-            style="width: 100%"
-            label-width="auto"
-          >
-            <el-table-column prop="submissionId" label="提交ID" width="80" />
-            <el-table-column prop="problemTitle" label="题目" min-width="200">
-              <template #default="{ row }">
-                <span
-                  @click="handToProblem(row.displayId)"
-                  style="cursor: pointer; color: var(--ym-link)"
-                >
-                  {{ row.displayId + " " + row.problemTitle }}
-                </span>
-              </template>
-            </el-table-column>
-            <el-table-column prop="status" label="状态" min-width="180">
-              <template #default="{ row }">
-                <SubmissionStatus :submission="row" :is-contest="isContest" @changed="pushRouter({ pageNo })" />
-              </template>
-            </el-table-column>
-            <el-table-column prop="score" label="分数">
-              <template #default="{ row }">
-                <el-tag
-                  disable-transitions
-                  size="large"
-                  effect="plain"
-                  :type="getScoreType(row.score)"
-                  round
-                  style="font-weight: bold"
-                >
-                  {{ row.score === null ? "- -" : row.score }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="time" label="运行时间">
-              <template #default="{ row }">
-                {{ formatSubmissionTime(row.time) }}
-              </template>
-            </el-table-column>
-            <el-table-column prop="memory" label="运行内存">
-              <template #default="{ row }">
-                {{ formatBinaryBytes(row.memory, 'KiB') }}
-              </template>
-            </el-table-column>
-            <el-table-column prop="codeLength" label="代码长度">
-              <template #default="{ row }">
-                {{ formatSubmissionLength(row.codeLength) }}
-              </template>
-            </el-table-column>
-            <el-table-column prop="language" label="语言">
-              <template #default="{ row }">
-                <el-tooltip content="查看提交详情" placement="top">
-                  <span
-                    style="cursor: pointer; color: var(--ym-link)"
-                    @click="handSubmissionDetail(row.submissionId)"
-                    >{{ row.language }}</span
+          <template v-if="loading && !loaded">
+            <el-skeleton v-if="showSkeleton" class="ym-skeleton-fade" animated>
+              <template #template>
+                <div class="ym-sk-table ym-sk-table--striped">
+                  <div class="ym-sk-table-head">
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-id">
+                      <el-skeleton-item variant="text" style="width: 44px; height: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-problem">
+                      <el-skeleton-item variant="text" style="width: 40px; height: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-status">
+                      <el-skeleton-item variant="text" style="width: 40px; height: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-score">
+                      <el-skeleton-item variant="text" style="width: 34px; height: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-runtime">
+                      <el-skeleton-item variant="text" style="width: 56px; height: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-memory">
+                      <el-skeleton-item variant="text" style="width: 56px; height: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-code-len">
+                      <el-skeleton-item variant="text" style="width: 56px; height: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-lang">
+                      <el-skeleton-item variant="text" style="width: 34px; height: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-user">
+                      <el-skeleton-item variant="text" style="width: 36px; height: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-time">
+                      <el-skeleton-item variant="text" style="width: 60px; height: 15px;" />
+                    </div>
+                  </div>
+                  <div
+                    v-for="rowIndex in skeletonRowCount"
+                    :key="rowIndex"
+                    class="ym-sk-table-row"
                   >
-                </el-tooltip>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-id">
+                      <el-skeleton-item variant="text" style="width: 44px; height: 16px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-problem">
+                      <el-skeleton-item
+                        variant="text"
+                        :style="{ width: problemTitleWidths[(rowIndex - 1) % problemTitleWidths.length], height: '16px' }"
+                      />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-status">
+                      <el-skeleton-item variant="rect" style="width: 112px; height: 28px; border-radius: 4px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-score">
+                      <el-skeleton-item variant="rect" style="width: 48px; height: 30px; border-radius: 15px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-runtime">
+                      <el-skeleton-item variant="text" style="width: 46px; height: 16px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-memory">
+                      <el-skeleton-item variant="text" style="width: 56px; height: 16px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-code-len">
+                      <el-skeleton-item variant="text" style="width: 48px; height: 16px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-lang">
+                      <el-skeleton-item variant="text" style="width: 44px; height: 16px;" />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-user">
+                      <el-skeleton-item
+                        variant="text"
+                        :style="{ width: userNameWidths[(rowIndex - 1) % userNameWidths.length], height: '16px' }"
+                      />
+                    </div>
+                    <div class="ym-sk-cell ym-sk-cell--center status-sk-time">
+                      <el-skeleton-item variant="text" style="width: 142px; height: 16px;" />
+                    </div>
+                  </div>
+                </div>
               </template>
-            </el-table-column>
-            <el-table-column prop="username" label="用户">
-              <template #default="{ row }">
-                <span
-                  @click="handToUserInfo(row.username)"
-                  style="cursor: pointer; color: var(--ym-link)"
-                >
-                  {{ row.username }}
-                </span>
-              </template>
-            </el-table-column>
-            <el-table-column
-              prop="createdTime"
-              label="提交时间"
-              width="200px"
+            </el-skeleton>
+            <div
+              v-else
+              class="ym-skeleton-hold"
+              :style="{ minHeight: `${skeletonHoldHeight}px` }"
+              aria-hidden="true"
             />
-          </el-table>
+          </template>
+          <div v-else :class="{ 'ym-refreshing': showSkeleton }">
+            <el-table
+              empty-text="暂无相关评测列表"
+              :data="tableData"
+              :row-class-name="tableRowClassName"
+              stripe
+              style="width: 100%"
+              label-width="auto"
+            >
+              <el-table-column prop="submissionId" label="提交ID" width="80" />
+              <el-table-column prop="problemTitle" label="题目" min-width="200">
+                <template #default="{ row }">
+                  <span
+                    @click="handToProblem(row.displayId)"
+                    style="cursor: pointer; color: var(--ym-link)"
+                  >
+                    {{ row.displayId + " " + row.problemTitle }}
+                  </span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="status" label="状态" min-width="180">
+                <template #default="{ row }">
+                  <SubmissionStatus :submission="row" :is-contest="isContest" @changed="pushRouter({ pageNo })" />
+                </template>
+              </el-table-column>
+              <el-table-column prop="score" label="分数">
+                <template #default="{ row }">
+                  <el-tag
+                    disable-transitions
+                    size="large"
+                    effect="plain"
+                    :type="getScoreType(row.score)"
+                    round
+                    style="font-weight: bold"
+                  >
+                    {{ row.score === null ? "- -" : row.score }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="time" label="运行时间">
+                <template #default="{ row }">
+                  {{ formatSubmissionTime(row.time) }}
+                </template>
+              </el-table-column>
+              <el-table-column prop="memory" label="运行内存">
+                <template #default="{ row }">
+                  {{ formatBinaryBytes(row.memory, 'KiB') }}
+                </template>
+              </el-table-column>
+              <el-table-column prop="codeLength" label="代码长度">
+                <template #default="{ row }">
+                  {{ formatSubmissionLength(row.codeLength) }}
+                </template>
+              </el-table-column>
+              <el-table-column prop="language" label="语言">
+                <template #default="{ row }">
+                  <el-tooltip content="查看提交详情" placement="top">
+                    <span
+                      style="cursor: pointer; color: var(--ym-link)"
+                      @click="handSubmissionDetail(row.submissionId)"
+                      >{{ row.language }}</span
+                    >
+                  </el-tooltip>
+                </template>
+              </el-table-column>
+              <el-table-column prop="username" label="用户">
+                <template #default="{ row }">
+                  <span
+                    @click="handToUserInfo(row.username)"
+                    style="cursor: pointer; color: var(--ym-link)"
+                  >
+                    {{ row.username }}
+                  </span>
+                </template>
+              </el-table-column>
+              <el-table-column
+                prop="createdTime"
+                label="提交时间"
+                width="200px"
+              />
+            </el-table>
+          </div>
         </div>
 
         <!-- 分页组件 -->
@@ -182,7 +270,7 @@ import SubmissionStatus from '@/components/oj/SubmissionStatus.vue';
 import AsyncSwitch from '@/components/common/AsyncSwitch.vue';
 import AsyncSelect from '@/components/common/AsyncSelect.vue';
 import { Search, Refresh } from "@element-plus/icons-vue";
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { useRouter, useRoute } from "vue-router";
 import type { SubmissionTableVO } from '@/types/submission';
@@ -196,20 +284,27 @@ import {
 } from "@/utils/utils";
 import { useUserStore } from "@/stores/user";
 import { JUDGE_STATUS_FILTER_OPTIONS } from '@/constants/judge';
+import { useDelayedLoading } from '@/hooks/async/useDelayedLoading';
 
 //data
 const statusOptions = JUDGE_STATUS_FILTER_OPTIONS;
+const problemTitleWidths = ['72%', '56%', '80%', '64%', '68%', '52%'];
+const userNameWidths = ['62%', '50%', '74%', '56%', '68%'];
 const userStore = useUserStore();
 const route = useRoute();
 const router = useRouter();
 const routeName = ref<string>("StatusList");
 const isContest = ref<boolean>(false);
 const contestId = ref<number>(0);
-const loading = ref<boolean>(false);
+const loading = ref<boolean>(true);
+const loaded = ref<boolean>(false);
+const showSkeleton = useDelayedLoading(loading);
 const tableData = ref<SubmissionTableVO[]>([]);
 const pageNo = ref<number>(1);
 const pageSize = ref<number>(20);
 const total = ref<number>(0);
+const skeletonRowCount = computed(() => Math.min(Math.max(pageSize.value, 1), 20));
+const skeletonHoldHeight = computed(() => 40 + skeletonRowCount.value * 49);
 
 const isMine = ref<boolean>(false);
 const username = ref<string | null>(null);
@@ -256,6 +351,7 @@ const getData = async (params: SubmissionQuery, targetPath: string) => {
     contestId.value = nextContestId;
     routeName.value = target.name as string;
     confirmedPath = targetPath;
+    loaded.value = true;
     if (route.fullPath !== targetPath) await router.push(targetPath);
   } catch {
     //request 已提示失败，恢复最近成功的路由并保留原列表和筛选状态
@@ -396,6 +492,66 @@ onBeforeUnmount(() => { disposed = true; });
 
 :deep(.el-table .el-table__body tr.own-submission > td.el-table__cell) {
   background-color: var(--el-color-success-light-9);
+}
+
+.status-sk-id {
+  width: 80px;
+  flex-shrink: 0;
+}
+
+.status-sk-problem {
+  flex: 1.5;
+  min-width: 0;
+}
+
+.status-sk-status {
+  flex: 1.2;
+  min-width: 0;
+}
+
+.status-sk-score,
+.status-sk-lang {
+  flex: 0.65;
+  min-width: 0;
+}
+
+.status-sk-runtime,
+.status-sk-memory,
+.status-sk-code-len {
+  flex: 0.7;
+  min-width: 0;
+}
+
+.status-sk-user {
+  flex: 0.85;
+  min-width: 0;
+}
+
+.status-sk-time {
+  width: 200px;
+  flex-shrink: 0;
+}
+
+@media screen and (max-width: 1200px) {
+  .status-sk-memory,
+  .status-sk-code-len {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 960px) {
+  .status-sk-runtime,
+  .status-sk-lang,
+  .status-sk-time {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .status-sk-score,
+  .status-sk-user {
+    display: none;
+  }
 }
 
 @media screen and (min-width: 1024px) {

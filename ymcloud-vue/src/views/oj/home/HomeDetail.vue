@@ -1,8 +1,9 @@
 <template>
   <div class="container home-columns">
     <x-flex class="home-main" vertical :size="20">
-      <el-card v-if="bannerList.length" :body-style="{ padding: '0' }">
-        <el-carousel class="home-banner" trigger="click" arrow="hover" height="100%">
+      <el-card v-if="bannerLoading || bannerList.length" :body-style="{ padding: '0' }">
+        <div v-if="bannerLoading" class="home-banner banner-placeholder" aria-hidden="true" />
+        <el-carousel v-else class="home-banner" trigger="click" arrow="hover" height="100%">
           <el-carousel-item v-for="(item, index) in bannerList" :key="item">
             <el-image
               class="banner-image"
@@ -21,19 +22,70 @@
       <!-- 最近一周AC排名 -->
       <el-card class="rank-card">
         <template #header>
-          <x-flex align="center" :size="16">
-            <el-icon color="#ffc107" :size="24">
-              <Coin />
-            </el-icon>
-            <h2 class="section-title">用户 AC 数量排名</h2>
-            <el-tooltip content="排名在每日凌晨1点更新" placement="top">
-              <el-icon aria-label="排名在每日凌晨1点更新" tabindex="0" :size="18">
-                <WarningFilled />
+          <x-flex align="center" justify="space-between" :size="12" :wrap="false">
+            <x-flex align="center" :size="12" :wrap="false">
+              <el-icon color="#ffc107" :size="24">
+                <Coin />
               </el-icon>
-            </el-tooltip>
+              <h2 class="section-title">用户 AC 数量排名</h2>
+              <el-tooltip content="排名在每日凌晨1点更新" placement="top">
+                <el-icon aria-label="排名在每日凌晨1点更新" tabindex="0" :size="18">
+                  <WarningFilled />
+                </el-icon>
+              </el-tooltip>
+            </x-flex>
+            <el-link
+              class="rank-more-link"
+              type="primary"
+              underline="never"
+              :href="router.resolve({ name: 'RankList' }).href"
+              @click.prevent="router.push({ name: 'RankList' })"
+            >
+              更多
+              <el-icon><ArrowRight /></el-icon>
+            </el-link>
           </x-flex>
         </template>
-        <el-skeleton v-if="rankLoading" :rows="10" animated />
+        <template v-if="rankLoading && !rankLoaded">
+          <el-skeleton v-if="showRankSkeleton" class="ym-skeleton-fade" animated>
+            <template #template>
+              <div class="ym-sk-table ym-sk-table--large">
+                <div class="ym-sk-table-head">
+                  <div class="ym-sk-cell ym-sk-cell--center home-rank-sk-pos">
+                    <el-skeleton-item variant="text" style="width: 30px; height: 15px;" />
+                  </div>
+                  <div class="ym-sk-cell home-rank-sk-user">
+                    <el-skeleton-item variant="text" style="width: 46px; height: 15px;" />
+                  </div>
+                  <div class="ym-sk-cell ym-sk-cell--center home-rank-sk-count">
+                    <el-skeleton-item variant="text" style="width: 36px; height: 15px;" />
+                  </div>
+                </div>
+                <div v-for="idx in 10" :key="idx" class="ym-sk-table-row">
+                  <div class="ym-sk-cell ym-sk-cell--center home-rank-sk-pos">
+                    <el-skeleton-item
+                      :variant="idx <= 3 ? 'circle' : 'text'"
+                      :style="idx <= 3 ? 'width: 24px; height: 24px;' : 'width: 18px; height: 16px;'"
+                    />
+                  </div>
+                  <div class="ym-sk-cell home-rank-sk-user">
+                    <div class="home-rank-sk-user-inner">
+                      <el-skeleton-item variant="circle" style="width: 32px; height: 32px; flex-shrink: 0;" />
+                      <el-skeleton-item
+                        variant="text"
+                        :style="{ width: rankNameWidths[(idx - 1) % rankNameWidths.length], height: '16px' }"
+                      />
+                    </div>
+                  </div>
+                  <div class="ym-sk-cell ym-sk-cell--center home-rank-sk-count">
+                    <el-skeleton-item variant="text" style="width: 28px; height: 16px;" />
+                  </div>
+                </div>
+              </div>
+            </template>
+          </el-skeleton>
+          <div v-else class="ym-skeleton-hold" style="min-height: 618px;" aria-hidden="true" />
+        </template>
         <div v-else>
           <el-table
             v-if="userAcRank && userAcRank.length > 0"
@@ -107,7 +159,7 @@
             </el-table-column>
           </el-table>
           <el-empty
-            v-else
+            v-else-if="rankLoaded"
             description="暂无排名，快去解题吧！"
             :image-size="80"
           />
@@ -123,7 +175,31 @@
             <h2 class="section-title">近期比赛</h2>
           </x-flex>
         </template>
-        <el-skeleton v-if="contestLoading" :rows="10" animated />
+        <template v-if="contestLoading && !contestLoaded">
+          <el-skeleton v-if="showContestSkeleton" class="ym-skeleton-fade" animated>
+            <template #template>
+              <div v-for="idx in 3" :key="idx" class="contest-item">
+                <x-flex justify="space-between" align="center" :size="8" :wrap="false">
+                  <el-skeleton-item
+                    variant="text"
+                    :style="{ width: contestTitleWidths[idx - 1], height: '20px' }"
+                  />
+                  <el-skeleton-item variant="rect" style="width: 58px; height: 24px; border-radius: 12px; flex-shrink: 0;" />
+                </x-flex>
+                <x-flex class="contest-tags" :size="8">
+                  <el-skeleton-item variant="rect" style="width: 48px; height: 24px; border-radius: 4px;" />
+                  <el-skeleton-item variant="rect" style="width: 52px; height: 24px; border-radius: 4px;" />
+                  <el-skeleton-item variant="rect" style="width: 44px; height: 24px; border-radius: 4px;" />
+                </x-flex>
+                <x-flex class="contest-meta" justify="space-between" align="center">
+                  <el-skeleton-item variant="text" style="width: 84px; height: 16px;" />
+                  <el-skeleton-item variant="text" style="width: 52px; height: 16px;" />
+                </x-flex>
+              </div>
+            </template>
+          </el-skeleton>
+          <div v-else class="ym-skeleton-hold" style="min-height: 336px;" aria-hidden="true" />
+        </template>
         <div v-else>
           <x-flex vertical :size="0">
             <article
@@ -188,7 +264,7 @@
               </x-flex>
             </article>
             <el-empty
-              v-if="!competitions.length"
+              v-if="contestLoaded && !competitions.length"
               description="暂无比赛"
               :image-size="80"
             />
@@ -212,6 +288,7 @@ import { getUserAcRank } from '@/api/user';
 import type { UserAcRankVO } from '@/types/user';
 import type { ContestTableVO } from '@/types/contest';
 import { getPublicCarousel } from '@/api/system';
+import { useDelayedLoading } from '@/hooks/async/useDelayedLoading';
 import {
   formatContestMode,
   formatContestStyle,
@@ -227,13 +304,21 @@ const Avatar = defineAsyncComponent(
 const router = useRouter();
 
 const bannerList = ref<string[]>([]);
+const bannerLoading = ref<boolean>(true);
 let disposed = false;
 
 const competitions = ref<ContestTableVO[]>([] as ContestTableVO[]);
 const userAcRank = ref<UserAcRankVO[]>([] as UserAcRankVO[]);
-//loading
-const rankLoading = ref<boolean>(false);
-const contestLoading = ref<boolean>(false);
+const rankNameWidths = ['58%', '46%', '64%', '50%', '54%'];
+const contestTitleWidths = ['68%', '56%', '62%'];
+
+const rankLoading = ref<boolean>(true);
+const rankLoaded = ref<boolean>(false);
+const contestLoading = ref<boolean>(true);
+const contestLoaded = ref<boolean>(false);
+
+const showRankSkeleton = useDelayedLoading(rankLoading);
+const showContestSkeleton = useDelayedLoading(contestLoading);
 
 //methods
 onMounted(() => {
@@ -245,13 +330,18 @@ onMounted(() => {
 });
 
 async function handleLoadCarousel() {
+  bannerLoading.value = true;
   try {
     const response = await getPublicCarousel();
     if (!disposed) {
       bannerList.value = response.data.data;
     }
-  } catch(e) {
+  } catch (e) {
     console.log(e);
+  } finally {
+    if (!disposed) {
+      bannerLoading.value = false;
+    }
   }
 }
 
@@ -262,13 +352,18 @@ const handleGetRencentContest = () => {
   contestLoading.value = true;
   getContestTableList(null, 1, 3)
     .then((res) => {
-      competitions.value = res.data.data.records;
+      if (!disposed) {
+        competitions.value = res.data.data.records;
+      }
     })
     .catch((err) => {
       console.log(err);
     })
     .finally(() => {
-      contestLoading.value = false;
+      if (!disposed) {
+        contestLoaded.value = true;
+        contestLoading.value = false;
+      }
     });
 };
 //获取用户ac数量排名
@@ -276,13 +371,18 @@ const handleGetUserAcRank = () => {
   rankLoading.value = true;
   getUserAcRank()
     .then((res) => {
-      userAcRank.value = res.data.data;
+      if (!disposed) {
+        userAcRank.value = res.data.data;
+      }
     })
     .catch((err) => {
       console.log(err);
     })
     .finally(() => {
-      rankLoading.value = false;
+      if (!disposed) {
+        rankLoaded.value = true;
+        rankLoading.value = false;
+      }
     });
 };
 </script>
@@ -298,6 +398,10 @@ const handleGetUserAcRank = () => {
 .home-banner {
   aspect-ratio: 16 / 9;
 }
+.banner-placeholder {
+  width: 100%;
+  background: var(--ym-surface);
+}
 .banner-image {
   width: 100%;
   height: 100%;
@@ -308,6 +412,33 @@ const handleGetUserAcRank = () => {
   font-size: 20px;
   font-weight: 500;
   color: var(--el-text-color-primary);
+}
+.rank-more-link {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.rank-more-link :deep(.el-link__inner) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.home-rank-sk-pos {
+  width: 64px;
+  flex-shrink: 0;
+}
+.home-rank-sk-user {
+  flex: 1;
+  min-width: 0;
+}
+.home-rank-sk-user-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.home-rank-sk-count {
+  width: 84px;
+  flex-shrink: 0;
 }
 .home-columns {
   display: flex;

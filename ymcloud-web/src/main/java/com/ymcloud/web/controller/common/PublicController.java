@@ -2,9 +2,12 @@ package com.ymcloud.web.controller.common;
 
 import com.ymcloud.common.constant.CacheConstants;
 import com.ymcloud.common.result.Result;
+import com.ymcloud.core.annotation.RateLimit;
+import com.ymcloud.core.enums.LimitScope;
 import com.ymcloud.pojo.entity.Tag;
 import com.ymcloud.pojo.query.oj.ContestPageQuery;
 import com.ymcloud.pojo.query.oj.ProblemPageQuery;
+import com.ymcloud.pojo.query.oj.RankPageQuery;
 import com.ymcloud.pojo.query.oj.SubmissionPageQuery;
 import com.ymcloud.pojo.vo.common.PageVO;
 import com.ymcloud.pojo.vo.common.SystemSettingVO;
@@ -16,6 +19,7 @@ import com.ymcloud.pojo.vo.oj.SubmissionTableVO;
 import com.ymcloud.pojo.vo.oj.UserAcRankVO;
 import com.ymcloud.pojo.vo.oj.UserCalendarHeatmapVO;
 import com.ymcloud.pojo.vo.oj.UserInfoVO;
+import com.ymcloud.pojo.vo.oj.UserRankVO;
 import com.ymcloud.web.service.common.CarouselSettingService;
 import com.ymcloud.web.service.common.PublicResourceService;
 import com.ymcloud.web.service.common.SystemSettingService;
@@ -130,6 +134,7 @@ public class PublicController {
      * @param query 查询实体
      * @return 分页实体
      */
+    @RateLimit(key = "public:problems", window = 60, max = 60, scope = LimitScope.USER_OR_IP)
     @GetMapping("/problems")
     public Result<PageVO<ProblemTableVO>> listProblems(@Validated ProblemPageQuery query) {
         log.info("获取题目列表表单，{}",query);
@@ -142,6 +147,7 @@ public class PublicController {
      * @param query 查询实体
      * @return 分页实体
      */
+    @RateLimit(key = "public:contests", window = 60, max = 60, scope = LimitScope.USER_OR_IP)
     @GetMapping("/contests")
     public Result<PageVO<ContestTableVO>> listContests(@Validated ContestPageQuery query) {
         log.info("获取比赛列表表单，{}",query);
@@ -165,6 +171,7 @@ public class PublicController {
      * @param query 查询实体
      * @return 分页实体
      */
+    @RateLimit(key = "public:submissions", window = 60, max = 60, scope = LimitScope.USER_OR_IP)
     @GetMapping("/submissions")
     public Result<PageVO<SubmissionTableVO>> listSubmissions(@Validated SubmissionPageQuery query) {
         log.info("获取评测列表表单:{}",query);
@@ -192,6 +199,17 @@ public class PublicController {
     public Result<List<UserAcRankVO>> userAcRank() {
         log.info("获取用户ac数量排名（每日凌晨1点更新）");
         return Result.ok(publicResourceService.listUserAcRank());
+    }
+
+    /**
+     * 分页获取全站用户排名
+     * @param query 排名分页与搜索条件
+     * @return 排行榜分页数据
+     */
+    @RateLimit(key = "public:ranks", window = 60, max = 30, scope = LimitScope.USER_OR_IP, message = "查询排行榜过于频繁，请稍后再试")
+    @GetMapping("/ranks")
+    public Result<PageVO<UserRankVO>> listRanks(@Validated RankPageQuery query) {
+        return Result.ok(publicResourceService.pageUserRanks(query));
     }
 
 }

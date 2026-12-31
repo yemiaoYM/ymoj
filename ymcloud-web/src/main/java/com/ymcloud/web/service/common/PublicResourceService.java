@@ -1,8 +1,11 @@
 package com.ymcloud.web.service.common;
 
 import com.ymcloud.pojo.entity.Tag;
+import com.ymcloud.pojo.query.oj.RankPageQuery;
+import com.ymcloud.pojo.vo.common.PageVO;
 import com.ymcloud.pojo.vo.oj.LanguageTableVO;
 import com.ymcloud.pojo.vo.oj.UserAcRankVO;
+import com.ymcloud.pojo.vo.oj.UserRankVO;
 
 import java.util.List;
 
@@ -30,4 +33,11 @@ public interface PublicResourceService {
      * @return 排名列表
      */
     List<UserAcRankVO> listUserAcRank();
+
+    /**
+     * 分页查询全站公开用户排行榜
+     * @param query 排名分页与搜索参数
+     * @return 排行榜分页响应
+     */
+    PageVO<UserRankVO> pageUserRanks(RankPageQuery query);
 }

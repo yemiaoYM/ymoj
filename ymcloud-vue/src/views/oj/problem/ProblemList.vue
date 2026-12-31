@@ -73,52 +73,117 @@
           <span style="font-size: 20px;font-weight: bold;">题目列表</span>
         </template>
         <!-- 表单 -->
-        <el-skeleton v-if="problemListLoading" style="width: 100%;" :rows="10" />
-        <el-table v-else :data="tableData" stripe style="width: 100%;" empty-text="暂无相关题目列表" highlight-current-row>
-          <el-table-column label="题目ID" width="120" prop="problemId">
-            <template #default="{ row }">
-              <span style="font-weight: 600;">{{ row.problemId }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column min-width="250" label="题目">
-            <template #default="{ row }">
-              <span @click="doProblem(row.problemId)" style="color: var(--ym-link); cursor: pointer;font-weight: bold;">
-                {{ row.title }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="难度" width="120" align="center">
-            <template #default="{ row }">
-              <el-tag
-                effect="dark"
-                round
-                disable-transitions
-                size="large"
-                style="padding: 0px 20px;"
-                :type="PROBLEM_DIFFICULTIES.find(item => item.value === row.difficulty)?.type"
-              >{{ PROBLEM_DIFFICULTIES.find(item => item.value === row.difficulty)?.label }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="标签" min-width="200" align="center">
-            <template #default="{ row }">
-              <div v-show="isLabel">
-                <el-tag disable-transitions v-for="tag in row.tagList" :key="tag.id" :color="tag.color"
-                  style="margin: 3px;color:white" size="large" effect="dark">
-                  {{ tag.name }}
-                </el-tag>
+        <template v-if="problemListLoading && !problemListLoaded">
+          <el-skeleton v-if="showProblemSkeleton" class="ym-skeleton-fade" animated>
+            <template #template>
+              <div class="ym-sk-table ym-sk-table--striped">
+                <div class="ym-sk-table-head">
+                  <div class="ym-sk-cell problem-sk-id">
+                    <el-skeleton-item variant="text" style="width: 52px; height: 15px;" />
+                  </div>
+                  <div class="ym-sk-cell problem-sk-title">
+                    <el-skeleton-item variant="text" style="width: 40px; height: 15px;" />
+                  </div>
+                  <div class="ym-sk-cell ym-sk-cell--center problem-sk-difficulty">
+                    <el-skeleton-item variant="text" style="width: 36px; height: 15px;" />
+                  </div>
+                  <div class="ym-sk-cell ym-sk-cell--center problem-sk-tags">
+                    <el-skeleton-item variant="text" style="width: 36px; height: 15px;" />
+                  </div>
+                  <div class="ym-sk-cell problem-sk-rate">
+                    <el-skeleton-item variant="text" style="width: 68px; height: 15px;" />
+                  </div>
+                </div>
+                <div
+                  v-for="rowIndex in problemSkeletonRows"
+                  :key="rowIndex"
+                  class="ym-sk-table-row"
+                >
+                  <div class="ym-sk-cell problem-sk-id">
+                    <el-skeleton-item variant="text" style="width: 56px; height: 16px;" />
+                  </div>
+                  <div class="ym-sk-cell problem-sk-title">
+                    <el-skeleton-item
+                      variant="text"
+                      :style="{ width: problemTitleWidths[(rowIndex - 1) % problemTitleWidths.length], height: '16px' }"
+                    />
+                  </div>
+                  <div class="ym-sk-cell ym-sk-cell--center problem-sk-difficulty">
+                    <el-skeleton-item variant="rect" style="width: 64px; height: 30px; border-radius: 15px;" />
+                  </div>
+                  <div class="ym-sk-cell ym-sk-cell--center problem-sk-tags">
+                    <div v-show="isLabel" class="problem-sk-tag-group">
+                      <el-skeleton-item variant="rect" style="width: 54px; height: 28px; border-radius: 4px;" />
+                      <el-skeleton-item variant="rect" style="width: 62px; height: 28px; border-radius: 4px;" />
+                    </div>
+                  </div>
+                  <div class="ym-sk-cell problem-sk-rate">
+                    <div class="problem-sk-rate-inner">
+                      <el-skeleton-item variant="rect" style="flex: 1; height: 10px; border-radius: 5px;" />
+                      <el-skeleton-item variant="text" style="width: 48px; height: 14px; flex-shrink: 0;" />
+                    </div>
+                  </div>
+                </div>
               </div>
             </template>
-          </el-table-column>
-          <el-table-column label="AC通过率" width="200">
-            <template #default="{ row }">
-              <el-tooltip :content="row.acceptCount + '/' + row.submitCount" placement="top">
-                <el-progress :text-inside="true" :stroke-width="20"
-                  :percentage="row.submitCount === 0 ? 0 : Number(((row.acceptCount / row.submitCount) * 100).toFixed(2))"
-                  :color="colors" style="font-family: Consolas;" />
-              </el-tooltip>
-            </template>
-          </el-table-column>
-        </el-table>
+          </el-skeleton>
+          <div
+            v-else
+            class="ym-skeleton-hold"
+            :style="{ minHeight: `${problemHoldHeight}px` }"
+            aria-hidden="true"
+          />
+        </template>
+        <div v-else :class="{ 'ym-refreshing': showProblemSkeleton }">
+          <el-table :data="tableData" stripe style="width: 100%;" empty-text="暂无相关题目列表" highlight-current-row>
+            <el-table-column label="题目ID" width="120" prop="problemId">
+              <template #default="{ row }">
+                <span style="font-weight: 600;">{{ row.problemId }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column min-width="250" label="题目">
+              <template #default="{ row }">
+                <span @click="doProblem(row.problemId)" style="color: var(--ym-link); cursor: pointer;font-weight: bold;">
+                  {{ row.title }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="难度" width="120" align="center">
+              <template #default="{ row }">
+                <el-tag
+                  effect="dark"
+                  round
+                  disable-transitions
+                  size="large"
+                  style="padding: 0px 20px;"
+                  :type="PROBLEM_DIFFICULTIES.find(item => item.value === row.difficulty)?.type"
+                >{{ PROBLEM_DIFFICULTIES.find(item => item.value === row.difficulty)?.label }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="标签" min-width="200" align="center">
+              <template #default="{ row }">
+                <div v-show="isLabel">
+                  <el-tag disable-transitions v-for="tag in row.tagList" :key="tag.id" :color="tag.color"
+                    style="margin: 3px;color:white" size="large" effect="dark">
+                    {{ tag.name }}
+                  </el-tag>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="AC通过率" width="200">
+              <template #default="{ row }">
+                <el-tooltip :content="row.acceptCount + '/' + row.submitCount" placement="top">
+                  <el-progress
+                    class="rate-progress"
+                    :stroke-width="10"
+                    :percentage="row.submitCount === 0 ? 0 : Number(((row.acceptCount / row.submitCount) * 100).toFixed(1))"
+                    :color="colors"
+                  />
+                </el-tooltip>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
         <!-- 分页条 -->
         <div class="page">
           <el-pagination :page-size="query.pageSize" :current-page="query.pageNo" :total="totalPage"
@@ -134,7 +199,21 @@
         <template #header>
           <span style="text-align: center;font-size: 20px;font-weight: bold;">标签分类</span>
         </template>
-        <el-skeleton v-if="tagListLoading" style="width: 100%;" :rows="10" />
+        <template v-if="tagListLoading && !tagListLoaded">
+          <el-skeleton v-if="showTagSkeleton" class="ym-skeleton-fade" animated>
+            <template #template>
+              <div class="tag-sk-list">
+                <el-skeleton-item
+                  v-for="(width, idx) in tagSkeletonWidths"
+                  :key="idx"
+                  variant="rect"
+                  :style="{ width, height: '32px', borderRadius: '4px' }"
+                />
+              </div>
+            </template>
+          </el-skeleton>
+          <div v-else class="ym-skeleton-hold tag-sk-hold" aria-hidden="true" />
+        </template>
         <x-flex v-else :size="8">
           <el-tag
             v-for="tag in tagsList"
@@ -172,6 +251,7 @@ import type { Tag } from '@/types/problem/tag';
 import type { ProblemTableVO, ProblemListQuery } from '@/types/problem';
 import { getTagsList } from '@/api/problem/tag';
 import { getProblemTableList, getRandomProblem } from '@/api/problem';
+import { useDelayedLoading } from '@/hooks/async/useDelayedLoading';
 
 //data
 const route = useRoute();
@@ -199,9 +279,21 @@ const selectedTags = computed(() => query.value.tagIds.map(id =>
   tagsList.value.find(tag => tag.id === id) ?? { id, name: String(id), color: undefined }
 ));
 
+const problemTitleWidths = ['64%', '48%', '76%', '56%', '70%', '52%'];
+const tagSkeletonWidths = [
+  '68px', '84px', '56px', '92px', '74px', '62px', '88px',
+  '76px', '58px', '96px', '66px', '82px', '72px', '60px',
+];
+
 const totalPage = ref<number>(0);
-const problemListLoading = ref<boolean>(false);
-const tagListLoading = ref<boolean>(false);
+const problemListLoading = ref<boolean>(true);
+const problemListLoaded = ref<boolean>(false);
+const tagListLoading = ref<boolean>(true);
+const tagListLoaded = ref<boolean>(false);
+const showProblemSkeleton = useDelayedLoading(problemListLoading);
+const showTagSkeleton = useDelayedLoading(tagListLoading);
+const problemSkeletonRows = computed(() => Math.min(Math.max(query.value.pageSize ?? 20, 1), 20));
+const problemHoldHeight = computed(() => 40 + problemSkeletonRows.value * 49);
 
 //methods
 const init = () => {
@@ -227,6 +319,7 @@ const handTagList = () => {
   tagListLoading.value = true;
   getTagsList().then(res => {
     tagsList.value = res.data.data;
+    tagListLoaded.value = true;
   }).catch(e => {
     console.log(e);
   }).finally(() => {
@@ -274,6 +367,7 @@ const getProblemTableListData = () => {
   getProblemTableList(query.value).then(res => {
     tableData.value = res.data.data.records;
     totalPage.value = res.data.data.total;
+    problemListLoaded.value = true;
   }).catch(error => {
     console.log(error);
   }).finally(() => {
@@ -403,9 +497,92 @@ watch(
   font-weight: 550;
 }
 
+.rate-progress {
+  width: 100%;
+}
+
+.rate-progress :deep(.el-progress__text) {
+  min-width: 52px;
+  margin-left: 8px;
+  text-align: right;
+  font-size: 13px !important;
+  font-family: Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-regular);
+}
+
+.problem-sk-id {
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.problem-sk-title {
+  flex: 250;
+  min-width: 0;
+}
+
+.problem-sk-difficulty {
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.problem-sk-tags {
+  flex: 200;
+  min-width: 0;
+}
+
+.problem-sk-tag-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.problem-sk-rate {
+  width: 200px;
+  flex-shrink: 0;
+}
+
+.problem-sk-rate-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.tag-sk-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag-sk-hold {
+  min-height: 152px;
+}
+
 @media screen and (max-width: 980px) {
   .container {
     flex-direction: column;
+  }
+}
+
+@media screen and (max-width: 820px) {
+  .problem-sk-tags {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .problem-sk-rate {
+    display: none;
+  }
+
+  .problem-sk-id {
+    width: 88px;
+  }
+
+  .problem-sk-difficulty {
+    width: 92px;
   }
 }
 
