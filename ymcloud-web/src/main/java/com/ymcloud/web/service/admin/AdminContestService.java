@@ -2,12 +2,16 @@ package com.ymcloud.web.service.admin;
 
 import com.ymcloud.pojo.dto.admin.CloneContestDTO;
 import com.ymcloud.pojo.dto.admin.ContestDTO;
+import com.ymcloud.pojo.dto.admin.ContestUserBatchDTO;
 import com.ymcloud.pojo.entity.Contest;
 import com.ymcloud.pojo.entity.Problem;
 import com.ymcloud.pojo.query.admin.AdminContestPageQuery;
+import com.ymcloud.pojo.query.admin.AdminContestUserPageQuery;
 import com.ymcloud.pojo.query.admin.AdminProblemPageQuery;
 import com.ymcloud.pojo.vo.admin.AdminContestVO;
 import com.ymcloud.pojo.vo.admin.ContestProblemTableVO;
+import com.ymcloud.pojo.vo.admin.ContestUserBatchResultVO;
+import com.ymcloud.pojo.vo.admin.ContestUserTableVO;
 import com.ymcloud.pojo.vo.common.PageVO;
 
 import java.util.List;
@@ -113,4 +117,27 @@ public interface AdminContestService {
      * @param ids 按目标顺序排列的比赛题目关联 ID
      */
     void reorderProblems(Long contestId, List<Long> ids);
+
+    /**
+     * 分页查询比赛参赛人员列表
+     * @param contestId 比赛 ID
+     * @param pageQuery 检索关键词及分页参数
+     * @return 参赛人员分页数据
+     */
+    PageVO<ContestUserTableVO> getContestUsers(Long contestId, AdminContestUserPageQuery pageQuery);
+
+    /**
+     * 批量添加比赛参赛人员，自动跳过已在名单中或不存在的用户名并返回明细
+     * @param contestId 比赛 ID
+     * @param request 待添加的用户名列表
+     * @return 批量添加结果汇总
+     */
+    ContestUserBatchResultVO addContestUsers(Long contestId, ContestUserBatchDTO request);
+
+    /**
+     * 批量移除比赛参赛人员，保留已有提交记录和榜单数据
+     * @param contestId 比赛 ID
+     * @param userIds 待移除的用户 ID 列表
+     */
+    void removeContestUsers(Long contestId, List<Long> userIds);
 }

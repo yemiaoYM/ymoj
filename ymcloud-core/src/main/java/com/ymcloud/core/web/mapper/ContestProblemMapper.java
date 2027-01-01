@@ -25,9 +25,17 @@ public interface ContestProblemMapper extends BaseMapper<ContestProblem> {
     List<ContestProblemTableVO> getContestProblemList(@Param("contestId") Long contestId, @Param("userId") Long userId);
 
     /**
-     * 使用单条CASE更新比赛内指定题目的展示编号
-     * @param contestId 比赛ID
-     * @param problems 已校验的非空题目关联ID及目标展示编号列表
+     * 将比赛内指定题目的展示编号暂存为按主键生成的唯一占位值，避免重排或压缩时触发唯一索引冲突
+     * @param contestId 比赛 ID
+     * @param problems 已校验的非空题目关联列表
+     */
+    void stageTemporaryDisplayIds(@Param("contestId") Long contestId,
+                                  @Param("problems") List<ContestProblem> problems);
+
+    /**
+     * 使用单条 CASE 更新比赛内指定题目的展示编号
+     * @param contestId 比赛 ID
+     * @param problems 已校验的非空题目关联 ID 及目标展示编号列表
      */
     void updateDisplayIds(@Param("contestId") Long contestId,
                           @Param("problems") List<ContestProblem> problems);

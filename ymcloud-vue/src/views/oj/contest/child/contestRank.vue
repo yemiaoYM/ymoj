@@ -149,6 +149,7 @@
               v-for="q in tableData.problemInfoData"
               :key="q.displayId"
               align="center"
+              min-width="96"
             >
               <!-- 题目信息 -->
               <template #header>

@@ -311,4 +311,29 @@
         ORDER BY r.rank_num
     </select>
 
+    <select id="pagePublicContests" resultType="com.ymcloud.pojo.entity.Contest">
+        SELECT c.*
+        FROM contest c
+        <where>
+            <if test="!isAdmin">
+                AND (
+                    c.visibility != #{privateVisibility}
+                    <if test="currentUserId != null">
+                        OR c.creator_id = #{currentUserId}
+                        OR EXISTS (
+                            SELECT 1
+                            FROM contest_user cu
+                            WHERE cu.contest_id = c.id
+                              AND cu.user_id = #{currentUserId}
+                        )
+                    </if>
+                )
+            </if>
+            <if test="keyword != null and keyword.trim() != ''">
+                AND c.title LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+        ORDER BY c.start_time DESC, c.id DESC
+    </select>
+
 </mapper>

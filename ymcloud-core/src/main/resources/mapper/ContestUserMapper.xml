@@ -14,4 +14,35 @@
         group by contest_id
     </select>
 
+    <select id="pageContestUsers" resultType="com.ymcloud.pojo.vo.admin.ContestUserTableVO">
+        SELECT
+            cu.user_id,
+            u.username,
+            u.nickname,
+            u.school,
+            u.role,
+            u.status,
+            COALESCE(jc.submission_count, 0) AS submission_count,
+            cu.created_time AS joined_time
+        FROM contest_user cu
+        INNER JOIN `user` u ON u.id = cu.user_id
+        LEFT JOIN (
+            SELECT
+                user_id,
+                COUNT(*) AS submission_count
+            FROM judge
+            WHERE contest_id = #{contestId}
+            GROUP BY user_id
+        ) jc ON jc.user_id = cu.user_id
+        WHERE cu.contest_id = #{contestId}
+        <if test="keyword != null and keyword.trim() != ''">
+            AND (
+                u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.nickname LIKE CONCAT('%', #{keyword}, '%')
+                OR u.school LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+        ORDER BY cu.created_time DESC, cu.id DESC
+    </select>
+
 </mapper>

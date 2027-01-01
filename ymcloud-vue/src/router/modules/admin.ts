@@ -212,6 +212,20 @@ export const dynamicRoutes: RouteRecordRaw[] = [
       }
     ]
   },
+  //比赛参赛人员列表
+  {
+    path: '/admin/contest',
+    component: Layout,
+    meta: { roles: CONTEST_ROLES },
+    children: [
+      {
+        path: ':id(\\d+)/users',
+        name: 'AdminContestUserList',
+        component: () => import('@/views/admin/contest/ContestUserList.vue'),
+        meta: { title: 'Admin Contest User List', requireLogin: true },
+      }
+    ]
+  },
   //题目测试用例列表
   {
     path: '/admin/problem',

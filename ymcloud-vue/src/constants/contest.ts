@@ -13,6 +13,11 @@ export const CONTEST_VISIBILITY = {
 export const ORIGINAL_CONTEST_SOURCE = 0;
 
 /**
+ * 单场比赛最多允许添加的题目数量，对应展示编号 A 至 Z
+ */
+export const MAX_CONTEST_PROBLEMS = 26;
+
+/**
  * 比赛计分模式
  */
 export const CONTEST_MODE = {

@@ -16,22 +16,29 @@ import com.ymcloud.core.security.service.ResourceAccessService;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.core.web.dao.ContestEntityService;
 import com.ymcloud.core.web.dao.ContestProblemEntityService;
+import com.ymcloud.core.web.dao.ContestUserEntityService;
 import com.ymcloud.core.web.dao.FileEntityService;
 import com.ymcloud.core.web.dao.JudgeEntityService;
 import com.ymcloud.core.web.dao.ProblemEntityService;
+import com.ymcloud.core.web.dao.UserEntityService;
 import com.ymcloud.pojo.dto.admin.CloneContestDTO;
 import com.ymcloud.pojo.dto.admin.ContestDTO;
+import com.ymcloud.pojo.dto.admin.ContestUserBatchDTO;
 import com.ymcloud.pojo.entity.Contest;
 import com.ymcloud.pojo.entity.ContestProblem;
+import com.ymcloud.pojo.entity.ContestUser;
 import com.ymcloud.pojo.entity.FileInfo;
 import com.ymcloud.pojo.entity.Judge;
 import com.ymcloud.pojo.entity.Problem;
 import com.ymcloud.pojo.entity.User;
 import com.ymcloud.pojo.enums.FileBizType;
 import com.ymcloud.pojo.query.admin.AdminContestPageQuery;
+import com.ymcloud.pojo.query.admin.AdminContestUserPageQuery;
 import com.ymcloud.pojo.query.admin.AdminProblemPageQuery;
 import com.ymcloud.pojo.vo.admin.AdminContestVO;
 import com.ymcloud.pojo.vo.admin.ContestProblemTableVO;
+import com.ymcloud.pojo.vo.admin.ContestUserBatchResultVO;
+import com.ymcloud.pojo.vo.admin.ContestUserTableVO;
 import com.ymcloud.pojo.vo.common.PageVO;
 import com.ymcloud.web.service.admin.AdminContestService;
 import com.ymcloud.web.service.admin.ResourceDeletionService;
@@ -45,8 +52,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -56,8 +66,6 @@ import java.util.stream.Collectors;
  */
 @Service
 public class AdminContestServiceImpl implements AdminContestService {
-
-    private static final int MAX_CONTEST_PROBLEMS = 15;
 
     @Autowired
     private FileEntityService files;
@@ -78,7 +86,13 @@ public class AdminContestServiceImpl implements AdminContestService {
     private ContestProblemEntityService contestProblemEntityService;
 
     @Autowired
+    private ContestUserEntityService contestUserEntityService;
+
+    @Autowired
     private ProblemEntityService problemEntityService;
+
+    @Autowired
+    private UserEntityService userEntityService;
 
     @Autowired
     private FileService storedFiles;
@@ -324,9 +338,11 @@ public class AdminContestServiceImpl implements AdminContestService {
         //克隆比赛题目关联
         List<ContestProblem> sourceProblems = contestProblemEntityService.lambdaQuery()
                 .eq(ContestProblem::getContestId, id)
+                .orderByAsc(ContestProblem::getDisplayId)
+                .orderByAsc(ContestProblem::getId)
                 .list();
-        if (sourceProblems.size() > MAX_CONTEST_PROBLEMS) {
-            throw new ContestException("一场比赛最多15道题目，无法克隆", HttpStatus.BAD_REQUEST);
+        if (sourceProblems.size() > ContestConstants.MAX_CONTEST_PROBLEMS) {
+            throw new ContestException("一场比赛最多26道题目，无法克隆", HttpStatus.BAD_REQUEST);
         }
         if (CollUtil.isNotEmpty(sourceProblems)) {
             List<Problem> originals = problemEntityService.lambdaQuery()
@@ -335,13 +351,16 @@ public class AdminContestServiceImpl implements AdminContestService {
                     .last("FOR UPDATE")
                     .list();
             resourceAccess.requireUseProblems(originals);
-            List<ContestProblem> newProblems = sourceProblems.stream()
-                    .map(problem -> {
-                        ContestProblem newProblem = BeanUtil.copyProperties(problem, ContestProblem.class);
-                        newProblem.setId(null);
-                        newProblem.setContestId(newContest.getId());
-                        return newProblem;
-                    }).toList();
+            List<ContestProblem> newProblems = new ArrayList<>(sourceProblems.size());
+            for (int i = 0; i < sourceProblems.size(); i++) {
+                ContestProblem newProblem = BeanUtil.copyProperties(sourceProblems.get(i), ContestProblem.class);
+                newProblem.setId(null);
+                newProblem.setContestId(newContest.getId());
+                newProblem.setDisplayId(String.valueOf((char) ('A' + i)));
+                newProblem.setCreatedTime(null);
+                newProblem.setUpdatedTime(null);
+                newProblems.add(newProblem);
+            }
             if (!contestProblemEntityService.saveBatch(newProblems)) {
                 throw new ContestException("克隆题目关联失败，操作已回滚");
             }
@@ -422,31 +441,39 @@ public class AdminContestServiceImpl implements AdminContestService {
     }
 
     /**
-     * 未锁定比赛可批量选题
+     * 未锁定比赛可批量选题，最多允许 26 道题目并分配 A 至 Z 中未占用的展示编号
      * 仅非克隆赛将原题设为比赛专属
-     * @param contestId 比赛ID
-     * @param problemIds 题目ID列表
+     * @param contestId 比赛 ID
+     * @param problemIds 原题 ID 列表
      */
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void addProblemsToContest(Long contestId, List<Long> problemIds) {
-        //参数验证
-        if (CollUtil.isEmpty(problemIds)) {
+        if (CollUtil.isEmpty(problemIds) || problemIds.stream().anyMatch(id -> id == null || id <= 0)) {
             throw new ContestException("题目ID列表不能为空", HttpStatus.BAD_REQUEST);
         }
-        if (problemIds.size() > MAX_CONTEST_PROBLEMS) {
-            throw new ContestException("一场比赛最多15道题目", HttpStatus.BAD_REQUEST);
+        if (new HashSet<>(problemIds).size() != problemIds.size()) {
+            throw new ContestException("题目ID列表包含重复项", HttpStatus.BAD_REQUEST);
         }
-        //检查比赛是否存在
+        if (problemIds.size() > ContestConstants.MAX_CONTEST_PROBLEMS) {
+            throw new ContestException("一场比赛最多26道题目", HttpStatus.BAD_REQUEST);
+        }
         Contest contest = lockContest(contestId);
         requireStructureEditable(contest);
-        long count = contestProblemEntityService.lambdaQuery()
+        List<ContestProblem> existingProblems = contestProblemEntityService.lambdaQuery()
                 .eq(ContestProblem::getContestId, contestId)
-                .count();
-        if (count + problemIds.size() > MAX_CONTEST_PROBLEMS) {
-            throw new ContestException("一场比赛最多15道题目", HttpStatus.BAD_REQUEST);
+                .orderByAsc(ContestProblem::getDisplayId)
+                .orderByAsc(ContestProblem::getId)
+                .list();
+        if (existingProblems.size() + problemIds.size() > ContestConstants.MAX_CONTEST_PROBLEMS) {
+            throw new ContestException("一场比赛最多26道题目", HttpStatus.BAD_REQUEST);
         }
-        //检查题目是否存在
+        Set<Long> existingProblemIds = existingProblems.stream()
+                .map(ContestProblem::getProblemId)
+                .collect(Collectors.toSet());
+        if (problemIds.stream().anyMatch(existingProblemIds::contains)) {
+            throw new ContestException("部分题目已经在比赛中，请勿重复添加", HttpStatus.BAD_REQUEST);
+        }
         List<Problem> problems = problemEntityService.lambdaQuery()
                 .in(Problem::getId, problemIds)
                 .orderByAsc(Problem::getId)
@@ -456,56 +483,39 @@ public class AdminContestServiceImpl implements AdminContestService {
             throw new ContestException("部分题目不存在或已被删除");
         }
         resourceAccess.requireUseProblems(problems);
-        //检查题目是否已经在比赛中
-        List<Long> existingProblemIds = contestProblemEntityService.lambdaQuery()
-                .eq(ContestProblem::getContestId, contestId)
-                .in(ContestProblem::getProblemId, problemIds)
-                .list()
-                .stream()
-                .map(ContestProblem::getProblemId)
-                .toList();
-        if (CollUtil.isNotEmpty(existingProblemIds)) {
-            throw new ContestException("部分题目已经在比赛中，请勿重复添加");
-        }
-        //将题目权限设置为比赛专用
         if (contest.getSourceId() == ContestConstants.ORIGINAL_SOURCE_ID) {
             problemEntityService.lambdaUpdate()
                     .in(Problem::getId, problemIds)
                     .set(Problem::getVisibility, ProblemConstants.CONTEST_PROBLEM)
                     .update();
         }
-        //获取当前比赛题目的最大展示ID
-        ContestProblem maxContestProblem = contestProblemEntityService.getLastDisplayProblem(contestId);
-        String maxDisplayId = maxContestProblem != null ? maxContestProblem.getDisplayId() : null;
-        //生成新的展示ID起始值
-        int startIndex = 0;
-        if (StrUtil.isNotBlank(maxDisplayId)) {
-            //如果最大展示ID是字母，转换为数字
-            if (maxDisplayId.length() == 1 && Character.isLetter(maxDisplayId.charAt(0))) {
-                startIndex = maxDisplayId.charAt(0) - 'A' + 1;
+        Set<String> usedDisplayIds = existingProblems.stream()
+                .map(ContestProblem::getDisplayId)
+                .collect(Collectors.toSet());
+        List<String> availableDisplayIds = new ArrayList<>(problemIds.size());
+        for (int i = 0; i < ContestConstants.MAX_CONTEST_PROBLEMS
+                && availableDisplayIds.size() < problemIds.size(); i++) {
+            String candidate = String.valueOf((char) ('A' + i));
+            if (!usedDisplayIds.contains(candidate)) {
+                availableDisplayIds.add(candidate);
             }
         }
-        //构建比赛题目关联记录
-        List<ContestProblem> contestProblems = new java.util.ArrayList<>();
+        List<ContestProblem> contestProblems = new ArrayList<>(problemIds.size());
         Map<Long, Problem> problemMap = problems.stream()
-                .collect(Collectors.toMap(Problem::getId, problem -> problem));
-        
+                .collect(Collectors.toMap(Problem::getId, Function.identity()));
         for (int i = 0; i < problemIds.size(); i++) {
             Long problemId = problemIds.get(i);
             Problem problem = problemMap.get(problemId);
-            
+
             ContestProblem contestProblem = new ContestProblem();
             contestProblem.setContestId(contestId);
             contestProblem.setProblemId(problemId);
-            //生成展示ID（A, B, C...）
-            contestProblem.setDisplayId(String.valueOf((char) ('A' + startIndex + i)));
-            contestProblem.setDisplayTitle(problem.getTitle()); //默认使用原题目标题
-            contestProblem.setColor(generateRandomColor()); //生成随机颜色
-            
+            contestProblem.setDisplayId(availableDisplayIds.get(i));
+            contestProblem.setDisplayTitle(problem.getTitle());
+            contestProblem.setColor(generateRandomColor());
+
             contestProblems.add(contestProblem);
         }
-        
-        //批量保存
         boolean save = contestProblemEntityService.saveBatch(contestProblems);
         if (!save) {
             throw new ContestException("添加题目到比赛失败，请稍后再试");
@@ -557,21 +567,22 @@ public class AdminContestServiceImpl implements AdminContestService {
     }
 
     /**
-     * 从未锁定比赛移除题目，非克隆赛按剩余引用释放专属状态
-     * @param contestId 比赛ID
-     * @param contestProblemIds 题目ID列表
+     * 从未锁定比赛移除题目并自动将剩余题目展示编号压缩为 A 起连续序列
+     * 非克隆赛按剩余引用释放专属状态
+     * @param contestId 比赛 ID
+     * @param contestProblemIds 比赛题目关联 ID 列表
      */
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void removeContestProblem(Long contestId, List<Long> contestProblemIds) {
-        //参数验证
-        if (CollUtil.isEmpty(contestProblemIds)) {
+        if (CollUtil.isEmpty(contestProblemIds) || contestProblemIds.stream().anyMatch(id -> id == null || id <= 0)) {
             throw new ContestException("题目ID列表不能为空", HttpStatus.BAD_REQUEST);
         }
-        //检查比赛是否存在
+        if (new HashSet<>(contestProblemIds).size() != contestProblemIds.size()) {
+            throw new ContestException("题目ID列表包含重复项", HttpStatus.BAD_REQUEST);
+        }
         Contest contest = lockContest(contestId);
         requireStructureEditable(contest);
-        //检查题目是否在比赛中
         List<ContestProblem> contestProblems = contestProblemEntityService.lambdaQuery()
                 .eq(ContestProblem::getContestId, contestId)
                 .in(ContestProblem::getId, contestProblemIds)
@@ -587,7 +598,6 @@ public class AdminContestServiceImpl implements AdminContestService {
                 .orderByAsc(Problem::getId)
                 .last("FOR UPDATE")
                 .list();
-        //删除比赛题目关联
         List<Long> ids = contestProblems.stream()
                 .map(ContestProblem::getId)
                 .toList();
@@ -597,6 +607,29 @@ public class AdminContestServiceImpl implements AdminContestService {
         }
         if (contest.getSourceId() == ContestConstants.ORIGINAL_SOURCE_ID) {
             problemEntityService.releaseContestProblems(problemIds, LocalDateTime.now());
+        }
+        List<ContestProblem> remaining = contestProblemEntityService.lambdaQuery()
+                .eq(ContestProblem::getContestId, contestId)
+                .orderByAsc(ContestProblem::getDisplayId)
+                .orderByAsc(ContestProblem::getId)
+                .list();
+        if (!remaining.isEmpty()) {
+            List<ContestProblem> updates = new ArrayList<>(remaining.size());
+            boolean needCompact = false;
+            for (int i = 0; i < remaining.size(); i++) {
+                String expectedDisplayId = String.valueOf((char) ('A' + i));
+                ContestProblem current = remaining.get(i);
+                if (!expectedDisplayId.equals(current.getDisplayId())) {
+                    needCompact = true;
+                }
+                ContestProblem update = new ContestProblem();
+                update.setId(current.getId());
+                update.setDisplayId(expectedDisplayId);
+                updates.add(update);
+            }
+            if (needCompact) {
+                contestProblemEntityService.updateDisplayIds(contestId, updates);
+            }
         }
     }
 
@@ -609,7 +642,7 @@ public class AdminContestServiceImpl implements AdminContestService {
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void reorderProblems(Long contestId, List<Long> ids) {
         if (ids == null || ids.isEmpty()
-                        || ids.size() > MAX_CONTEST_PROBLEMS
+                        || ids.size() > ContestConstants.MAX_CONTEST_PROBLEMS
                         || ids.stream().anyMatch(Objects::isNull)
                         || new HashSet<>(ids).size() != ids.size()) {
             throw new ContestException("题目顺序参数无效", HttpStatus.BAD_REQUEST);
@@ -630,6 +663,115 @@ public class AdminContestServiceImpl implements AdminContestService {
             updates.add(problem);
         }
         contestProblemEntityService.updateDisplayIds(contestId, updates);
+    }
+
+    /**
+     * 分页查询比赛参赛人员列表
+     * @param contestId 比赛 ID
+     * @param pageQuery 检索关键词及分页参数
+     * @return 参赛人员分页数据
+     */
+    @Override
+    public PageVO<ContestUserTableVO> getContestUsers(Long contestId, AdminContestUserPageQuery pageQuery) {
+        Contest contest = contestEntityService.getById(contestId);
+        if (contest == null) {
+            throw new ContestNotExistException();
+        }
+        resourceAccess.requireManageContest(contest);
+        Page<ContestUserTableVO> page = Page.of(pageQuery.getPageNo(), pageQuery.getPageSize());
+        String keyword = StrUtil.trimToNull(pageQuery.getKeyword());
+        Page<ContestUserTableVO> result = contestUserEntityService.pageContestUsers(page, contestId, keyword);
+        return PageVO.of(result, Function.identity());
+    }
+
+    /**
+     * 批量添加比赛参赛人员，按用户名匹配现有账号并跳过已在名单中或不存在的项
+     * @param contestId 比赛 ID
+     * @param request 待添加的用户名列表
+     * @return 批量添加结果汇总
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public ContestUserBatchResultVO addContestUsers(Long contestId, ContestUserBatchDTO request) {
+        List<String> usernames = request.getUsernames().stream()
+                .map(String::trim)
+                .distinct()
+                .toList();
+        lockContest(contestId);
+        List<User> matchedUsers = userEntityService.lambdaQuery()
+                .select(User::getId, User::getUsername)
+                .in(User::getUsername, usernames)
+                .list();
+        Map<String, User> userByLowerName = matchedUsers.stream()
+                .collect(Collectors.toMap(
+                        user -> user.getUsername().toLowerCase(Locale.ROOT),
+                        Function.identity()
+                ));
+        Set<Long> existingUserIds = matchedUsers.isEmpty()
+                ? Set.of()
+                : contestUserEntityService.lambdaQuery()
+                        .select(ContestUser::getUserId)
+                        .eq(ContestUser::getContestId, contestId)
+                        .in(ContestUser::getUserId, matchedUsers.stream().map(User::getId).toList())
+                        .list()
+                        .stream()
+                        .map(ContestUser::getUserId)
+                        .collect(Collectors.toSet());
+        List<String> existingUsernames = new ArrayList<>();
+        List<String> notFoundUsernames = new ArrayList<>();
+        List<ContestUser> toInsert = new ArrayList<>();
+        Set<Long> seenNewUserIds = new HashSet<>();
+        Set<Long> seenExistingUserIds = new HashSet<>();
+        for (String username : usernames) {
+            User matched = userByLowerName.get(username.toLowerCase(Locale.ROOT));
+            if (matched == null) {
+                notFoundUsernames.add(username);
+                continue;
+            }
+            if (existingUserIds.contains(matched.getId())) {
+                if (seenExistingUserIds.add(matched.getId())) {
+                    existingUsernames.add(username);
+                }
+                continue;
+            }
+            if (seenNewUserIds.add(matched.getId())) {
+                ContestUser contestUser = new ContestUser();
+                contestUser.setContestId(contestId);
+                contestUser.setUserId(matched.getId());
+                toInsert.add(contestUser);
+            }
+        }
+        if (!toInsert.isEmpty() && !contestUserEntityService.saveBatch(toInsert)) {
+            throw new ContestException("添加参赛人员失败，请稍后再试");
+        }
+        ContestUserBatchResultVO result = new ContestUserBatchResultVO();
+        result.setAddedCount(toInsert.size());
+        result.setExistingUsernames(existingUsernames);
+        result.setNotFoundUsernames(notFoundUsernames);
+        return result;
+    }
+
+    /**
+     * 批量移除比赛参赛人员，仅删除报名或白名单关联并保留历史提交与榜单
+     * @param contestId 比赛 ID
+     * @param userIds 待移除的用户 ID 列表
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void removeContestUsers(Long contestId, List<Long> userIds) {
+        if (CollUtil.isEmpty(userIds)
+                || userIds.stream().anyMatch(id -> id == null || id <= 0)
+                || new HashSet<>(userIds).size() != userIds.size()) {
+            throw new ContestException("用户ID列表无效", HttpStatus.BAD_REQUEST);
+        }
+        lockContest(contestId);
+        boolean removed = contestUserEntityService.lambdaUpdate()
+                .eq(ContestUser::getContestId, contestId)
+                .in(ContestUser::getUserId, userIds)
+                .remove();
+        if (!removed) {
+            throw new ContestException("目标用户不在比赛参赛名单中", HttpStatus.BAD_REQUEST);
+        }
     }
 
     /**

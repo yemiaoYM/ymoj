@@ -86,7 +86,7 @@
             </AsyncSelect>
           </template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" width="148" align="center">
+        <el-table-column label="操作" fixed="right" width="176" align="center">
           <template #default="{ row }">
             <x-flex class="row-actions" :wrap="false" :size="8" justify="center">
               <el-tooltip content="编辑" placement="top">
@@ -94,6 +94,9 @@
               </el-tooltip>
               <el-tooltip content="管理题目" placement="top">
                 <el-button link type="primary" icon="List" @click="handleManageProblems(row)">管理题目</el-button>
+              </el-tooltip>
+              <el-tooltip content="参赛人员" placement="top">
+                <el-button link type="primary" icon="User" @click="handleManageUsers(row)">参赛人员</el-button>
               </el-tooltip>
               <el-tooltip content="克隆" placement="top">
                 <el-button link type="primary" icon="CopyDocument" @click="handleClone(row)">克隆</el-button>
@@ -249,6 +252,10 @@ const handleUpdate = (row: AdminContest) => {
 
 const handleManageProblems = (row: AdminContest) => {
   router.push(`/admin/contest/${row.id}/problems`);
+};
+
+const handleManageUsers = (row: AdminContest) => {
+  router.push(`/admin/contest/${row.id}/users`);
 };
 
 const handleClone = (row: AdminContest) => {

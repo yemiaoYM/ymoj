@@ -30,12 +30,14 @@ public class ContestProblemEntityServiceImpl extends ServiceImpl<ContestProblemM
     }
 
     /**
-     * 通过单条SQL更新比赛题目展示编号，不修改标题、颜色及原题关联
-     * @param contestId 已锁定的比赛ID
-     * @param problems 已校验的非空题目关联ID及目标展示编号列表
+     * 分两阶段更新比赛题目展示编号，先暂存主键占位值再写入目标字母，避免触发唯一索引冲突
+     * 调用方须已在事务中锁定比赛并校验完整集合
+     * @param contestId 已锁定的比赛 ID
+     * @param problems 已校验的非空题目关联 ID 及目标展示编号列表
      */
     @Override
     public void updateDisplayIds(Long contestId, List<ContestProblem> problems) {
+        baseMapper.stageTemporaryDisplayIds(contestId, problems);
         baseMapper.updateDisplayIds(contestId, problems);
     }
 

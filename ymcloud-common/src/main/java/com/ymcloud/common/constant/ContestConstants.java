@@ -16,6 +16,11 @@ public class ContestConstants {
     public static final long ORIGINAL_SOURCE_ID = 0L;
 
     /**
+     * 单场比赛最多允许添加的题目数量，对应展示编号 A 至 Z
+     */
+    public static final int MAX_CONTEST_PROBLEMS = 26;
+
+    /**
      * 比赛状态
      */
     public static final String STATUS_NOT_STARTED = "未开始";
@@ -34,7 +39,7 @@ public class ContestConstants {
      */
     public static final int VISIBILITY_PUBLIC = 0;     // 公开
     public static final int VISIBILITY_PASSWORD = 1;  // 密码比赛
-    public static final int VISIBILITY_PRIVATE = 2;   // 仅创建者及普通管理员以上可访问
+    public static final int VISIBILITY_PRIVATE = 2;   // 私有，仅创建者、管理员及比赛白名单用户可访问
 
     /**
      * Rating

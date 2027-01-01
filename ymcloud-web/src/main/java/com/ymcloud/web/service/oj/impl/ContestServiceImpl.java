@@ -82,24 +82,20 @@ public class ContestServiceImpl implements ContestService {
     private LanguageEntityService languageEntityService;
 
     /**
-     * 获取比赛列表表单 分页查询
+     * 获取公开端比赛列表分页数据
+     * 管理员可见全部比赛，普通登录用户额外可见本人创建或已加入名单的私有比赛
      * @param query 查询请求体
      * @return 比赛列表
      */
     @Override
     public PageVO<ContestTableVO> pageQuery(ContestPageQuery query) {
-        //创建分页实体
-        Page<Contest> page = new Page<>(query.getPageNo(),query.getPageSize());
+        Page<Contest> page = Page.of(query.getPageNo(), query.getPageSize());
         boolean loggedIn = new AuthenticationTrustResolverImpl().isAuthenticated(SecurityUtils.getAuthentication());
+        boolean isAdmin = loggedIn && SecurityUtils.isAdmin();
         Long currentUserId = loggedIn ? SecurityUtils.getUserId() : null;
-        Page<Contest> contestPage = contestEntityService.lambdaQuery()
-                .and(!(loggedIn && SecurityUtils.isAdmin()), wrapper -> wrapper
-                        .ne(Contest::getVisibility, ContestConstants.VISIBILITY_PRIVATE)
-                        .or(loggedIn)
-                        .eq(loggedIn, Contest::getCreatorId, currentUserId))
-                .like(StrUtil.isNotBlank(query.getKeyword()), Contest::getTitle, query.getKeyword())
-                .orderByDesc(Contest::getStartTime)
-                .page(page);
+        String keyword = StrUtil.trimToNull(query.getKeyword());
+        Page<Contest> contestPage = contestEntityService.pagePublicContests(
+                page, keyword, isAdmin, currentUserId, ContestConstants.VISIBILITY_PRIVATE);
         //拷贝实体
         if(contestPage.getTotal()>0){
             //如果不为空就查询参与人数

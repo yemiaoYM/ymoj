@@ -8,10 +8,12 @@ import com.ymcloud.common.constant.HttpStatus;
 import com.ymcloud.common.exception.user.UserException;
 import com.ymcloud.common.exception.user.UserNotExistsException;
 import com.ymcloud.core.security.utils.SecurityUtils;
+import com.ymcloud.core.web.dao.ContestUserEntityService;
 import com.ymcloud.core.web.dao.UserEntityService;
 import com.ymcloud.pojo.dto.admin.ResetUserPasswordDTO;
 import com.ymcloud.pojo.dto.admin.UpdateUserStatusDTO;
 import com.ymcloud.pojo.dto.admin.UserDTO;
+import com.ymcloud.pojo.entity.ContestUser;
 import com.ymcloud.pojo.entity.User;
 import com.ymcloud.pojo.enums.RoleType;
 import com.ymcloud.pojo.query.admin.AdminUserPageQuery;
@@ -35,6 +37,9 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Autowired
     private UserEntityService userEntityService;
+
+    @Autowired
+    private ContestUserEntityService contestUserEntityService;
 
     /**
      * 查询用户列表
@@ -103,6 +108,9 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (size != ids.size()) {
             throw new UserException("删除用户失败，请稍后再试");
         }
+        contestUserEntityService.lambdaUpdate()
+                .in(ContestUser::getUserId, ids)
+                .remove();
     }
 
     /**

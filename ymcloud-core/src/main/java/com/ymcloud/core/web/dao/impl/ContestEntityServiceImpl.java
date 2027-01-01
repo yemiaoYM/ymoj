@@ -39,4 +39,22 @@ public class ContestEntityServiceImpl extends ServiceImpl<ContestMapper, Contest
     public Page<ContestRankVO> getOIContestRank(IPage<ContestRankVO> page, Long contestId, String keyword) {
         return getBaseMapper().getOIContestRank(page, contestId, keyword);
     }
+
+    /**
+     * 按当前用户可见范围分页查询公开端比赛列表
+     * @param page 分页参数
+     * @param keyword 比赛标题检索关键词，可为空
+     * @param isAdmin 当前请求是否具备管理员身份
+     * @param currentUserId 当前登录用户 ID，匿名访问为 null
+     * @param privateVisibility 私有比赛可见性编码
+     * @return 符合可见范围的比赛分页数据
+     */
+    @Override
+    public Page<Contest> pagePublicContests(IPage<Contest> page,
+                                            String keyword,
+                                            boolean isAdmin,
+                                            Long currentUserId,
+                                            int privateVisibility) {
+        return getBaseMapper().pagePublicContests(page, keyword, isAdmin, currentUserId, privateVisibility);
+    }
 }

@@ -5,6 +5,9 @@
         <x-flex align="center" justify="space-between">
           <x-flex align="center" :size="10">
             <el-text tag="b" type="primary" size="large">比赛题目</el-text>
+            <el-tag type="info" effect="plain">
+              {{ contestProblemList.length }} / {{ MAX_CONTEST_PROBLEMS }}
+            </el-tag>
             <el-tag v-if="!loading && structureLocked" type="info" effect="plain">结构已锁定</el-tag>
           </x-flex>
           <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
@@ -12,7 +15,7 @@
               type="primary"
               plain
               icon="Plus"
-              :disabled="structureLocked || loading || buttonLoading || contestProblemList.length >= 15"
+              :disabled="structureLocked || loading || buttonLoading || contestProblemList.length >= MAX_CONTEST_PROBLEMS"
               :loading="problemSearchLoading"
               @click="handleAddProblem"
             >
@@ -292,6 +295,7 @@
 import modal from '@/plugins/modal';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
 import { useLoading } from '@/hooks/async/useLoading';
+import { MAX_CONTEST_PROBLEMS } from '@/constants/contest';
 import { PROBLEM_DIFFICULTIES } from '@/constants/problem';
 import { computed, ref, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
@@ -326,7 +330,7 @@ const addProblemDialogVisible = ref(false);
 const availableProblems = ref<AdminProblemVO[]>([]);
 const selectedProblems = ref<AdminProblemVO[]>([]);
 const problemIds = computed(() => selectedProblems.value.map(problem => problem.id));
-const remainingSlots = computed(() => Math.max(0, 15 - contestProblemList.value.length));
+const remainingSlots = computed(() => Math.max(0, MAX_CONTEST_PROBLEMS - contestProblemList.value.length));
 const { pending: buttonLoading, beforeChange: runAction } = useAsyncChange();
 const orderDialogVisible = ref(false);
 const orderedProblems = ref<AdminContestProblemVO[]>([]);

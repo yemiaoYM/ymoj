@@ -185,16 +185,19 @@ public class ResourceAccessService {
 
     /**
      * 判断比赛入口访问资格
-     * 创建者保留本人私有比赛的读取资格
+     * 公开比赛直接放行，管理员及比赛创建者保留访问资格
+     * 密码比赛和私有比赛均按比赛人员名单授予访问资格
      * @param contest 已加载的比赛
      * @return 是否有资格进入比赛
      */
     public boolean canAccessContest(Contest contest) {
-        if (Objects.equals(contest.getVisibility(), ContestConstants.VISIBILITY_PUBLIC) || SecurityUtils.isAdmin()
+        if (Objects.equals(contest.getVisibility(), ContestConstants.VISIBILITY_PUBLIC)
+                || SecurityUtils.isAdmin()
                 || Objects.equals(contest.getCreatorId(), SecurityUtils.getUserId())) {
             return true;
         }
-        return Objects.equals(contest.getVisibility(), ContestConstants.VISIBILITY_PASSWORD)
+        return (Objects.equals(contest.getVisibility(), ContestConstants.VISIBILITY_PASSWORD)
+                || Objects.equals(contest.getVisibility(), ContestConstants.VISIBILITY_PRIVATE))
                 && contestUsers.lambdaQuery()
                 .eq(ContestUser::getContestId, contest.getId())
                 .eq(ContestUser::getUserId, SecurityUtils.getUserId())
@@ -202,7 +205,8 @@ public class ResourceAccessService {
     }
 
     /**
-     * 校验比赛入口资格，私有比赛不接受历史报名记录作为授权
+     * 校验比赛入口资格
+     * 未在比赛人员名单中的用户无法访问密码比赛或私有比赛
      * @param contest 已加载的比赛
      */
     public void requireContestAccess(Contest contest) {

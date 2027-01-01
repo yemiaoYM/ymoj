@@ -1,3 +1,4 @@
+import type { RoleType } from '@/constants/role';
 import type { AdminProblemPageQuery } from '@/types/problem';
 import type { PageQuery } from '@/types';
 
@@ -561,3 +562,80 @@ export type AdminContestVO = AdminContest & {
  * 比赛选题查询使用后台题目查询契约
  */
 export type ContestProblemPageQuery = AdminProblemPageQuery;
+
+/**
+ * 管理端比赛参赛人员分页查询条件
+ */
+export type AdminContestUserPageQuery = PageQuery & {
+  /**
+   * 检索关键词，匹配用户名、昵称或学校
+   */
+  keyword?: string | null;
+};
+
+/**
+ * 批量添加比赛参赛人员参数
+ */
+export type ContestUserBatchDTO = {
+  /**
+   * 待添加的用户名列表，单次最多 200 个
+   */
+  usernames: string[];
+};
+
+/**
+ * 管理端比赛参赛人员列表项
+ */
+export type ContestUserTableVO = {
+  /**
+   * 用户 ID
+   */
+  userId: number;
+  /**
+   * 登录用户名
+   */
+  username: string;
+  /**
+   * 昵称
+   */
+  nickname: string | null;
+  /**
+   * 学校
+   */
+  school: string | null;
+  /**
+   * 固定角色编码
+   */
+  role: RoleType;
+  /**
+   * 账号状态：1=正常，0=停用
+   */
+  status: number;
+  /**
+   * 当前比赛提交次数
+   */
+  submissionCount: number;
+  /**
+   * 加入比赛名单的时间
+   * 格式：yyyy-MM-dd HH:mm:ss
+   */
+  joinedTime: string;
+};
+
+/**
+ * 批量添加比赛参赛人员结果
+ */
+export type ContestUserBatchResultVO = {
+  /**
+   * 本次新增的参赛人数
+   */
+  addedCount: number;
+  /**
+   * 已在参赛名单中而跳过的用户名列表
+   */
+  existingUsernames: string[];
+  /**
+   * 未查找到对应账号的用户名列表
+   */
+  notFoundUsernames: string[];
+};

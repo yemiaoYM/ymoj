@@ -9,13 +9,17 @@ import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.pojo.bo.ImageUploadBO;
 import com.ymcloud.pojo.dto.admin.CloneContestDTO;
 import com.ymcloud.pojo.dto.admin.ContestDTO;
+import com.ymcloud.pojo.dto.admin.ContestUserBatchDTO;
 import com.ymcloud.pojo.entity.Contest;
 import com.ymcloud.pojo.entity.Problem;
 import com.ymcloud.pojo.enums.FileBizType;
 import com.ymcloud.pojo.query.admin.AdminContestPageQuery;
+import com.ymcloud.pojo.query.admin.AdminContestUserPageQuery;
 import com.ymcloud.pojo.query.admin.AdminProblemPageQuery;
 import com.ymcloud.pojo.vo.admin.AdminContestVO;
 import com.ymcloud.pojo.vo.admin.ContestProblemTableVO;
+import com.ymcloud.pojo.vo.admin.ContestUserBatchResultVO;
+import com.ymcloud.pojo.vo.admin.ContestUserTableVO;
 import com.ymcloud.pojo.vo.common.PageVO;
 import com.ymcloud.web.service.admin.AdminContestService;
 import com.ymcloud.web.service.file.ImageService;
@@ -276,6 +280,46 @@ public class AdminContestController {
                                         @RequestBody List<Long> ids) {
         log.info("调整比赛题目顺序: contestId={}", contestId);
         adminContestService.reorderProblems(contestId, ids);
+        return Result.ok();
+    }
+
+    /**
+     * 分页查询比赛参赛人员列表
+     * @param contestId 比赛 ID
+     * @param pageQuery 检索关键词及分页参数
+     * @return 参赛人员分页列表
+     */
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
+    @GetMapping("/{contestId}/users")
+    public Result<PageVO<ContestUserTableVO>> getContestUsers(@PathVariable("contestId") Long contestId,
+                                                              @Validated AdminContestUserPageQuery pageQuery) {
+        return Result.ok(adminContestService.getContestUsers(contestId, pageQuery));
+    }
+
+    /**
+     * 批量添加比赛参赛人员
+     * @param contestId 比赛 ID
+     * @param request 待添加的用户名列表
+     * @return 本次新增数量以及跳过和未找到的用户名清单
+     */
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
+    @PostMapping("/{contestId}/users")
+    public Result<ContestUserBatchResultVO> addContestUsers(@PathVariable("contestId") Long contestId,
+                                                            @Validated @RequestBody ContestUserBatchDTO request) {
+        return Result.ok(adminContestService.addContestUsers(contestId, request));
+    }
+
+    /**
+     * 批量移除比赛参赛人员，仅收回参赛资格并保留已有提交与榜单记录
+     * @param contestId 比赛 ID
+     * @param userIds 待移除的用户 ID 列表
+     * @return 操作结果
+     */
+    @PreAuthorize("hasAnyRole('ROOT', 'ADMIN', 'CONTEST_ADMIN')")
+    @DeleteMapping("/{contestId}/users/{userIds}")
+    public Result<Void> removeContestUsers(@PathVariable("contestId") Long contestId,
+                                           @PathVariable("userIds") List<Long> userIds) {
+        adminContestService.removeContestUsers(contestId, userIds);
         return Result.ok();
     }
 

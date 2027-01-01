@@ -16,6 +16,10 @@ import type {
   CloneContestRequest,
   AdminContestProblemVO,
   ContestProblemPageQuery,
+  AdminContestUserPageQuery,
+  ContestUserBatchDTO,
+  ContestUserTableVO,
+  ContestUserBatchResultVO,
 } from '@/types/contest';
 import type { ProblemVO, AdminProblemVO } from '@/types/problem';
 import type { SubmissionTableVO } from '@/types/submission';
@@ -314,6 +318,47 @@ export function reorderContestProblems(contestId: number, ids: number[]) {
     url: `/admin/contest/${contestId}/problem-order`,
     method: 'PUT',
     data: ids
+  });
+}
+
+/**
+ * 分页查询比赛参赛人员列表（管理员）
+ * @param contestId 比赛 ID
+ * @param params 检索关键词及分页条件
+ * @returns 包含参赛人员分页数据的完整响应
+ */
+export function getAdminContestUsers(contestId: number, params: AdminContestUserPageQuery) {
+  return request<ApiResult<PageVO<ContestUserTableVO>>>({
+    url: `/admin/contest/${contestId}/users`,
+    method: 'GET',
+    params
+  });
+}
+
+/**
+ * 批量添加比赛参赛人员（管理员）
+ * @param contestId 比赛 ID
+ * @param data 待添加的用户名列表
+ * @returns 包含新增数量以及跳过和未找到用户名清单的完整响应
+ */
+export function addContestUsers(contestId: number, data: ContestUserBatchDTO) {
+  return request<ApiResult<ContestUserBatchResultVO>>({
+    url: `/admin/contest/${contestId}/users`,
+    method: 'POST',
+    data
+  });
+}
+
+/**
+ * 批量移除比赛参赛人员（管理员）
+ * @param contestId 比赛 ID
+ * @param userIds 待移除的用户 ID 或用户 ID 列表
+ * @returns 操作结果，不包含业务数据
+ */
+export function removeContestUsers(contestId: number, userIds: number | number[]) {
+  return request<ApiResult<void>>({
+    url: `/admin/contest/${contestId}/users/${userIds}`,
+    method: 'DELETE'
   });
 }
 
