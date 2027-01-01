@@ -16,6 +16,7 @@ import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.NoSuchFileException;
 import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
@@ -177,8 +178,13 @@ public class HttpTestDataSource implements TestDataSource, AutoCloseable {
                     && response.headers().firstValue("ETag").orElse("").equals('"' + version.toString() + '"')) {
                 return null;
             }
+            if (status == HttpURLConnection.HTTP_NOT_FOUND) {
+                throw new NoSuchFileException(fileId == null
+                        ? "测试数据清单不存在（HTTP 404）"
+                        : "测试数据文件不存在（HTTP 404）");
+            }
             if (status != HttpURLConnection.HTTP_OK) {
-                // 错误内容不写入日志或异常，避免响应中的配置及文件内容被传播。
+                // 错误内容不写入日志或异常，避免响应中的配置及文件内容被传播
                 throw new IOException("测试数据接口返回 HTTP " + status);
             }
             long contentLength = response.headers().firstValueAsLong("Content-Length").orElse(-1L);

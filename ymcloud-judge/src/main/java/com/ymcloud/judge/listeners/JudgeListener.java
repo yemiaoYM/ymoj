@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -208,24 +209,38 @@ public class JudgeListener {
                             publisher.publish(progress);
                         });
                     }
+                } catch (NoSuchFileException e) {
+                    // 服务端明确返回 404 属于数据缺失，不再做无意义延时重试
+                    Thread.interrupted();
+                    lease.requireOwned();
+                    log.warn("Worker 测试数据缺失，终止重试 submission={} execution={} attempt={} reason={}",
+                            task.getSubmissionId(),
+                            task.getExecutionId(),
+                            lease.attempt(),
+                            safeReason(e));
+                    result = runner.systemFailure(task, "题目测试数据缺失或未发布，请联系管理员");
                 } catch (Exception e) {
-                    // 截止时间中断不应使后续终态发送一直保留中断标志。
+                    // 截止时间中断不应使后续终态发送一直保留中断标志
                     Thread.interrupted();
                     lease.requireOwned();
                     if (lease.attempt() < properties.getMaxAttempts() && !expired(task)) {
                         metrics.counter("ymcloud.judge.task.retry").increment();
-                        log.warn("Worker 执行失败，准备延时重试 submission={} execution={} attempt={} exception={}",
+                        log.warn("Worker 执行失败，准备延时重试 submission={} execution={} attempt={} exception={} reason={}",
                                 task.getSubmissionId(),
                                 task.getExecutionId(),
                                 lease.attempt(),
-                                e.getClass().getSimpleName());
+                                e.getClass().getSimpleName(),
+                                safeReason(e));
                         publisher.retry(task);
                         channel.basicAck(delivery, false);
                         return;
                     }
-                    log.warn("Worker 执行失败，产生系统错误 submission={} execution={} attempt={} exception={}",
-                            task.getSubmissionId(), task.getExecutionId(),
-                            lease.attempt(), e.getClass().getSimpleName());
+                    log.warn("Worker 执行失败，产生系统错误 submission={} execution={} attempt={} exception={} reason={}",
+                            task.getSubmissionId(),
+                            task.getExecutionId(),
+                            lease.attempt(),
+                            e.getClass().getSimpleName(),
+                            safeReason(e));
                     result = runner.systemFailure(task, "评测系统异常，请联系管理员");
                 }
                 lease.requireOwned();
@@ -433,11 +448,28 @@ public class JudgeListener {
     }
 
     /**
-     * 计算可空预览文本的字符数。
+     * 计算可空预览文本的字符数
      * @param value 可空文本
      * @return null 为 0，否则为 UTF-16 字符数
      */
     private int length(String value) {
         return value == null ? 0 : value.length();
+    }
+
+    /**
+     * 提取单行、有界的已知异常摘要，便于控制台直接定位失败原因而不泄露多行堆栈
+     * @param error 捕获到的异常
+     * @return 清洗后的简短原因
+     */
+    private String safeReason(Throwable error) {
+        if (error == null) {
+            return "";
+        }
+        String message = error.getMessage();
+        if (message == null || message.isBlank()) {
+            return error.getClass().getSimpleName();
+        }
+        String singleLine = message.replace('\r', ' ').replace('\n', ' ').trim();
+        return singleLine.length() > 160 ? singleLine.substring(0, 160) : singleLine;
     }
 }

@@ -1,5 +1,6 @@
 package com.ymcloud.web.service.oj.impl;
 
+import com.alibaba.fastjson2.JSON;
 import com.ymcloud.common.constant.ContestConstants;
 import com.ymcloud.common.constant.HttpStatus;
 import com.ymcloud.common.constant.JudgeConstants;
@@ -22,9 +23,11 @@ import com.ymcloud.core.web.dao.JudgeCaseEntityService;
 import com.ymcloud.core.web.dao.JudgeDispatchEntityService;
 import com.ymcloud.core.web.dao.JudgeEntityService;
 import com.ymcloud.core.web.dao.LanguageEntityService;
+import com.ymcloud.core.web.dao.ProblemCaseEntityService;
 import com.ymcloud.core.web.dao.ProblemEntityService;
 import com.ymcloud.pojo.bo.judge.JudgeTask;
 import com.ymcloud.pojo.bo.judge.SpjProgram;
+import com.ymcloud.pojo.bo.problem.ProblemCaseManifest;
 import com.ymcloud.pojo.dto.JudgeDTO;
 import com.ymcloud.pojo.dto.SubmissionStatusDTO;
 import com.ymcloud.pojo.dto.TestJudgeDTO;
@@ -35,6 +38,7 @@ import com.ymcloud.pojo.entity.JudgeCase;
 import com.ymcloud.pojo.entity.JudgeDispatch;
 import com.ymcloud.pojo.entity.Language;
 import com.ymcloud.pojo.entity.Problem;
+import com.ymcloud.pojo.entity.ProblemCase;
 import com.ymcloud.pojo.entity.User;
 import com.ymcloud.pojo.enums.JudgeStatus;
 import com.ymcloud.pojo.vo.oj.JudgeResultVO;
@@ -77,6 +81,9 @@ public class JudgeServiceImpl implements JudgeService {
 
     @Autowired
     private ProblemEntityService problems;
+
+    @Autowired
+    private ProblemCaseEntityService problemCases;
 
     @Autowired
     private LanguageEntityService languages;
@@ -340,6 +347,7 @@ public class JudgeServiceImpl implements JudgeService {
         }
         Language language = requireLanguage(languageName);
         validateResources(problem.getTimeLimit(), problem.getMemoryLimit());
+        requireTestCases(problem.getId());
         JudgeTask task = newTask(UUID.randomUUID().toString(), language, code);
         task.setStrategy(JudgeConstants.DEFAULT_JUDGE);
         task.setJudgeMode(judgeMode);
@@ -592,6 +600,21 @@ public class JudgeServiceImpl implements JudgeService {
         if (time == null || time < 1 || time > 60_000
                 || memory == null || memory < 1024 || memory > 2 * 1024 * 1024L) {
             throw new JudgeException("题目资源限制无效：时间须为 1～60000ms，内存须为 1024～2097152KiB");
+        }
+    }
+
+    /**
+     * 校验题目已发布至少一个可执行测试点，避免无数据题目入队并产生系统错误
+     * @param problemId 题目主键
+     */
+    private void requireTestCases(Long problemId) {
+        ProblemCase published = problemCases.getById(problemId);
+        if (published == null || published.getManifest() == null || published.getManifest().isBlank()) {
+            throw new JudgeException("该题目尚未配置测试数据，暂无法评测", HttpStatus.BAD_REQUEST);
+        }
+        ProblemCaseManifest manifest = JSON.parseObject(published.getManifest(), ProblemCaseManifest.class);
+        if (manifest == null || manifest.getCases() == null || manifest.getCases().isEmpty()) {
+            throw new JudgeException("该题目尚未配置测试数据，暂无法评测", HttpStatus.BAD_REQUEST);
         }
     }
 }

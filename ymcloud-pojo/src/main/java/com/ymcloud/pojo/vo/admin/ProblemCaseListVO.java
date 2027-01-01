@@ -14,6 +14,16 @@ import lombok.Setter;
 public class ProblemCaseListVO extends ProblemCaseManifest {
 
     /**
+     * 题目展示编号，例如 YMOJ-1006
+     */
+    private String problemCode;
+
+    /**
+     * 题目标题，便于核对当前维护的测试数据归属
+     */
+    private String problemTitle;
+
+    /**
      * 页面编辑所基于的清单版本，题目尚未发布清单时为 null
      */
     private Long version;

@@ -438,6 +438,8 @@ export type ProblemCaseInfoVO = {
 };
 
 export type ProblemCaseListVO = {
+  problemCode?: string;
+  problemTitle?: string;
   version: number | null;
   cases: ProblemCaseInfoVO[];
 };

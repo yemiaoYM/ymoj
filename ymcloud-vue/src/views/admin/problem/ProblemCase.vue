@@ -3,7 +3,7 @@
     <el-card class="list-card">
       <template #header>
         <x-flex align="center" justify="space-between">
-          <el-text tag="b" type="primary" size="large">测试用例</el-text>
+          <el-text tag="b" type="primary" size="large">{{ headerTitle }}</el-text>
           <x-flex class="list-actions" align="center" justify="flex-end" :size="8">
             <input ref="filePicker" type="file" multiple hidden accept=".in,.out" @change="uploadSelection" />
             <el-tooltip content="成对选择 .in / .out（单个 ≤ 50MB）" placement="top">
@@ -173,7 +173,7 @@
 //import
 import { useLoading } from '@/hooks/async/useLoading';
 import modal from '@/plugins/modal';
-import { ref, onBeforeUnmount, onMounted } from 'vue';
+import { computed, ref, onBeforeUnmount, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { formatBinaryBytes, formatBytes } from '@/utils/utils';
@@ -203,6 +203,12 @@ const { ids: selectedNames, multiple, handleSelectionChange, clearSelection } =
   useTableSelection((row: ProblemCaseInfoVO) => row.name);
 const filePicker = ref<HTMLInputElement>();
 const version = ref<number | null>(null);
+const problemCode = ref('');
+const problemTitle = ref('');
+const headerTitle = computed(() => {
+  const parts = [problemCode.value, problemTitle.value].filter(Boolean).join(' ');
+  return parts ? `测试用例 · ${parts}` : '测试用例';
+});
 const loaded = ref(false);
 const uploadProgress = ref(0);
 let uploadController: AbortController | null = null;
@@ -259,6 +265,8 @@ const getList = () => withLoading(async () => {
   loaded.value = false;
   try {
     const { data } = await getProblemTestCases(problemId.value);
+    problemCode.value = data.data.problemCode || '';
+    problemTitle.value = data.data.problemTitle || '';
     testCaseList.value = data.data.cases;
     version.value = data.data.version;
     clearSelection();

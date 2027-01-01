@@ -92,9 +92,11 @@ public class ProblemCaseServiceImpl implements ProblemCaseService {
      */
     @Override
     public ProblemCaseListVO list(Long problemId) {
-        requireManager(problemId);
+        Problem problem = requireManager(problemId);
         ProblemCase row = current(problemId);
         ProblemCaseListVO view = new ProblemCaseListVO();
+        view.setProblemCode(problem.getProblemId());
+        view.setProblemTitle(problem.getTitle());
         if (row == null) {
             view.setCases(List.of());
         } else {
@@ -308,15 +310,17 @@ public class ProblemCaseServiceImpl implements ProblemCaseService {
     }
 
     /**
-     * 验证当前用户对题目的管理权限
+     * 验证当前用户对题目的管理权限并返回题目记录
      * @param problemId 题目主键
+     * @return 已校验归属的题目实体
      */
-    private void requireManager(Long problemId) {
+    private Problem requireManager(Long problemId) {
         Problem problem = problemEntityService.getById(problemId);
         if (problem == null) {
             throw new ProblemNotExistException();
         }
         access.requireManageProblem(problem);
+        return problem;
     }
 
     /**
