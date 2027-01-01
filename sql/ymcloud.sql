@@ -84,14 +84,14 @@ CREATE TABLE `problem` (
   `examples` text COMMENT '题面样例',
   `source` varchar(255) DEFAULT NULL COMMENT '题目来源说明，可为空，不参与判题',
   `difficulty` tinyint NOT NULL DEFAULT '1' COMMENT '难度：1=基础，2=进阶，3=挑战，4=高阶，5=大师',
-  `judge_mode` varchar(16) NOT NULL DEFAULT 'default' COMMENT '判题方式：default=普通，spj=特殊；interactive暂不开放',
-  `spj_language` varchar(8) DEFAULT NULL COMMENT 'SPJ语言：C++17 testlib',
-  `spj_code` mediumtext DEFAULT NULL COMMENT '隐藏SPJ校验程序源码',
-  `spj_digest` char(64) DEFAULT NULL COMMENT 'SPJ源码及编译协议摘要',
+  `judge_mode` varchar(16) NOT NULL DEFAULT 'default' COMMENT '判题方式：default=普通，spj=特殊，interactive=交互',
+  `spj_language` varchar(8) DEFAULT NULL COMMENT '校验器或交互器语言：C++17 testlib',
+  `spj_code` mediumtext DEFAULT NULL COMMENT '隐藏校验器或交互器源码',
+  `spj_digest` char(64) DEFAULT NULL COMMENT '校验器或交互器源码及编译协议摘要',
   `visibility` tinyint NOT NULL DEFAULT '2' COMMENT '可见性：1=公开，2=私有，3=比赛专属',
   `open_case_result` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否允许查看测试样例结果（0=否，1=是）',
   `time_limit` bigint NOT NULL DEFAULT '1000' COMMENT '时间限制（ms）',
-  `memory_limit` bigint NOT NULL DEFAULT '65536' COMMENT '内存限制（KB）',
+  `memory_limit` bigint NOT NULL DEFAULT '65536' COMMENT '内存限制（KiB）',
   `author_id` bigint unsigned DEFAULT NULL COMMENT '出题人ID（user.id）',
   `author_username` varchar(255) DEFAULT NULL COMMENT '出题人用户名',
   `created_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -154,8 +154,8 @@ CREATE TABLE `contest_problem` (
   `created_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`) USING BTREE,
-  KEY `idx_contest_display` (`contest_id`,`display_id`) USING BTREE,
-  KEY `idx_contest_problem` (`contest_id`,`problem_id`) USING BTREE,
+  UNIQUE KEY `uk_contest_display` (`contest_id`,`display_id`) USING BTREE,
+  UNIQUE KEY `uk_contest_problem` (`contest_id`,`problem_id`) USING BTREE,
   KEY `idx_problem_contest` (`problem_id`,`contest_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='比赛题目表';
 
@@ -165,12 +165,15 @@ CREATE TABLE `contest_user` (
   `user_id` bigint unsigned NOT NULL COMMENT '用户ID',
   `created_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (`id`) USING BTREE
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_contest_user` (`contest_id`,`user_id`) USING BTREE,
+  KEY `idx_user_contest` (`user_id`,`contest_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='比赛报名表';
 
 CREATE TABLE `storage_config` (
   `id` bigint NOT NULL COMMENT '应用分配的存储配置主键',
   `config_key` varchar(64) COLLATE utf8mb4_bin NOT NULL COMMENT '配置标识',
+  `driver_type` varchar(32) NOT NULL DEFAULT 'S3' COMMENT '存储协议驱动类型',
   `access_key` varchar(255) DEFAULT NULL COMMENT '访问标识',
   `secret_key` varchar(255) DEFAULT NULL COMMENT '访问密钥',
   `bucket_name` varchar(128) NOT NULL COMMENT '对象存储桶',
@@ -178,8 +181,8 @@ CREATE TABLE `storage_config` (
   `endpoint` varchar(512) DEFAULT NULL COMMENT '服务端点主机及端口',
   `domain` varchar(255) DEFAULT NULL COMMENT '自定义访问域名',
   `is_https` char(1) NOT NULL DEFAULT 'Y' COMMENT '是否使用 HTTPS',
+  `path_style` tinyint(1) NOT NULL DEFAULT '1' COMMENT '是否启用 Path-Style 访问：1=是，0=否',
   `region` varchar(64) DEFAULT NULL COMMENT '服务区域',
-  `access_policy` char(1) NOT NULL DEFAULT '0' COMMENT '桶策略：0 private，1 public，2 custom',
   `status` char(1) NOT NULL DEFAULT 'N' COMMENT '是否为默认配置',
   `remark` varchar(500) DEFAULT NULL COMMENT '备注',
   `created_by` bigint unsigned DEFAULT NULL COMMENT '创建者用户 ID',
@@ -191,16 +194,16 @@ CREATE TABLE `storage_config` (
   UNIQUE KEY `uk_storage_default` ((CASE WHEN `status` = 'Y' THEN 1 ELSE NULL END)),
   CHECK (`status` IN ('Y','N')),
   CHECK (`is_https` IN ('Y','N')),
-  CHECK (`access_policy` IN ('0','1','2'))
+  CHECK (`driver_type` IN ('S3'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='对象存储配置';
 
 CREATE TABLE `file` (
   `id` bigint NOT NULL COMMENT '应用分配的文件主键',
-  `file_name` varchar(1024) NOT NULL COMMENT '桶内对象键',
+  `file_name` varchar(512) NOT NULL COMMENT '桶内不可变对象键',
   `original_name` varchar(255) NOT NULL COMMENT '原始文件名',
   `file_suffix` varchar(16) NOT NULL DEFAULT '' COMMENT '含点的文件后缀',
-  `url` varchar(500) NOT NULL COMMENT '文件访问地址',
   `service` varchar(64) COLLATE utf8mb4_bin NOT NULL COMMENT '存储配置标识',
+  `sha256` char(64) DEFAULT NULL COMMENT '完整文件内容小写十六进制 SHA-256，用于同存储配置去重',
   `biz_type` tinyint NOT NULL DEFAULT 0 COMMENT '文件业务类型',
   `biz_id` bigint unsigned DEFAULT NULL COMMENT '业务记录编号',
   `file_type` varchar(128) DEFAULT NULL COMMENT '媒体类型',
@@ -210,10 +213,37 @@ CREATE TABLE `file` (
   `updated_by` bigint unsigned DEFAULT NULL COMMENT '最后修改者用户 ID',
   `updated_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  KEY `idx_file_dedup` (`service`,`sha256`,`file_size`),
+  KEY `idx_file_object_key` (`service`,`file_name`),
   KEY `idx_file_business` (`biz_type`,`biz_id`),
-  KEY `idx_file_service` (`service`),
   CONSTRAINT `fk_file_storage` FOREIGN KEY (`service`) REFERENCES `storage_config` (`config_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='文件信息';
+
+CREATE TABLE `file_upload_session` (
+  `id` bigint NOT NULL COMMENT '分片上传会话雪花主键',
+  `uploader_id` bigint unsigned NOT NULL COMMENT '上传者用户 ID',
+  `service` varchar(64) COLLATE utf8mb4_bin NOT NULL COMMENT '锁定创建时的存储配置标识',
+  `object_key` varchar(512) NOT NULL COMMENT '本次上传独占的桶内对象键',
+  `s3_upload_id` varchar(256) NOT NULL COMMENT '对象存储分片上传标识',
+  `original_name` varchar(255) NOT NULL COMMENT '原始文件名',
+  `file_type` varchar(128) NOT NULL COMMENT '媒体类型',
+  `file_size` bigint unsigned NOT NULL COMMENT '声明的完整文件字节数',
+  `sha256` char(64) NOT NULL COMMENT '整文件小写十六进制 SHA-256',
+  `chunk_size` int unsigned NOT NULL COMMENT '服务端固定分片大小（字节）',
+  `total_parts` int unsigned NOT NULL COMMENT '总分片数',
+  `biz_type` tinyint NOT NULL COMMENT '文件业务类型',
+  `biz_id` bigint unsigned DEFAULT NULL COMMENT '业务记录编号',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '会话状态：0=上传中，1=已完成，2=已中止',
+  `file_id` bigint DEFAULT NULL COMMENT '合并完成后生成的逻辑文件 ID',
+  `expire_time` datetime NOT NULL COMMENT '会话过期时间',
+  `created_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_session_resume` (`uploader_id`, `service`, `sha256`, `file_size`, `biz_type`, `status`),
+  KEY `idx_session_expire` (`status`, `expire_time`),
+  KEY `idx_session_service` (`service`),
+  CONSTRAINT `fk_upload_session_storage` FOREIGN KEY (`service`) REFERENCES `storage_config` (`config_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='分片上传会话表';
 
 CREATE TABLE `judge` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '评测ID',
@@ -228,7 +258,7 @@ CREATE TABLE `judge` (
   `status` int DEFAULT '0' COMMENT '评测状态',
   `score` int DEFAULT NULL COMMENT '得分，ACM 模式为 NULL，OI 模式使用',
   `time` bigint DEFAULT '0' COMMENT '执行耗时(ms)',
-  `memory` bigint DEFAULT '0' COMMENT '内存使用(KB)',
+  `memory` bigint DEFAULT '0' COMMENT '内存使用(KiB)',
   `error_message` mediumtext COMMENT '编译错误/运行时错误信息',
   `share` tinyint NOT NULL DEFAULT '0' COMMENT '是否公开代码：0=私有，1=公开',
   `is_manual` tinyint NOT NULL DEFAULT '0' COMMENT '是否为人工评测记录：0=自动，1=人工',
@@ -285,7 +315,7 @@ CREATE TABLE `judge_case` (
   `case_index` int NOT NULL DEFAULT '1' COMMENT '样例在评测中的顺序编号（从1开始）',
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '评测结果',
   `time` bigint DEFAULT NULL COMMENT '运行耗时(ms)',
-  `memory` bigint DEFAULT NULL COMMENT '运行内存(KB)',
+  `memory` bigint DEFAULT NULL COMMENT '运行内存(KiB)',
   `score` int DEFAULT NULL COMMENT '该样例得分（OI模式下有效）',
   `error_message` longtext COMMENT '运行错误信息（CE、RE、WA等时可能会有）',
   `created_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间',
@@ -360,11 +390,11 @@ INSERT INTO `system_setting` (`setting_key`, `setting_value`) VALUES
     ('register_enabled', 'true'),
     ('home_carousel', '[]');
 
-INSERT INTO `storage_config` (`id`, `config_key`, `access_key`, `secret_key`, `bucket_name`, `prefix`, `endpoint`, `is_https`, `region`, `status`, `created_by`, `updated_by`)
-VALUES (1, 'silo', 'ymcloud-web', 'ymcloud-silo-initial', 'ymcloud', NULL, 'silo:9000', 'N', 'us-east-1', 'Y', 1, 1),
-       (2, 'qiniu', NULL, NULL, 'ymcloud', NULL, 's3-cn-north-1.qiniucs.com', 'Y', 'cn-north-1', 'N', 1, 1),
-       (3, 'aliyun', NULL, NULL, 'ymcloud', NULL, 'oss-cn-beijing.aliyuncs.com', 'Y', 'cn-beijing', 'N', 1, 1),
-       (4, 'qcloud', NULL, NULL, 'ymcloud-1240000000', NULL, 'cos.ap-beijing.myqcloud.com', 'Y', 'ap-beijing', 'N', 1, 1),
-       (5, 'image', NULL, NULL, 'ymcloud', 'image', 'silo:9000', 'N', 'us-east-1', 'N', 1, 1);
+INSERT INTO `storage_config` (`id`, `config_key`, `driver_type`, `access_key`, `secret_key`, `bucket_name`, `prefix`, `endpoint`, `is_https`, `path_style`, `region`, `status`, `created_by`, `updated_by`)
+VALUES (1, 'silo', 'S3', 'ymcloud-web', 'ymcloud-silo-initial', 'ymcloud', NULL, 'silo:9000', 'N', 1, 'us-east-1', 'Y', 1, 1),
+       (2, 'qiniu', 'S3', NULL, NULL, 'ymcloud', NULL, 's3-cn-north-1.qiniucs.com', 'Y', 0, 'cn-north-1', 'N', 1, 1),
+       (3, 'aliyun', 'S3', NULL, NULL, 'ymcloud', NULL, 'oss-cn-beijing.aliyuncs.com', 'Y', 0, 'cn-beijing', 'N', 1, 1),
+       (4, 'qcloud', 'S3', NULL, NULL, 'ymcloud-1240000000', NULL, 'cos.ap-beijing.myqcloud.com', 'Y', 0, 'ap-beijing', 'N', 1, 1),
+       (5, 'image', 'S3', NULL, NULL, 'ymcloud', 'image', 'silo:9000', 'N', 1, 'us-east-1', 'N', 1, 1);
 
 COMMIT;
