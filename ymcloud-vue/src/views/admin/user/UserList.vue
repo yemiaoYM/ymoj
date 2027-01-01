@@ -103,9 +103,7 @@
         <el-table-column label="角色" width="110" align="center">
           <template #default="{ row }">{{ ROLE_LABELS[(row as User).role] }}</template>
         </el-table-column>
-        <el-table-column label="学校" min-width="150" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.school || '—' }}</template>
-        </el-table-column>
+        <el-table-column label="学校" prop="school" min-width="150" show-overflow-tooltip />
         <el-table-column label="状态" width="96" align="center">
           <template #default="{ row }">
             <AsyncSwitch

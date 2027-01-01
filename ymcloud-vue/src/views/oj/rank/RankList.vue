@@ -158,11 +158,9 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="学校" min-width="160" align="left" show-overflow-tooltip>
+          <el-table-column label="学校" prop="school" min-width="160" align="left" show-overflow-tooltip>
             <template #default="{ row }">
-              <span :class="['school-text', { 'is-empty': !row.school }]">
-                {{ row.school || '—' }}
-              </span>
+              <span v-if="row.school" class="school-text">{{ row.school }}</span>
             </template>
           </el-table-column>
 
@@ -496,10 +494,6 @@ onBeforeUnmount(() => {
 
 .school-text {
   color: var(--el-text-color-regular);
-}
-
-.school-text.is-empty {
-  color: var(--el-text-color-placeholder);
 }
 
 .metric-ac {
