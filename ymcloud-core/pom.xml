@@ -30,11 +30,7 @@
         </dependency>
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
-            <artifactId>netty-nio-client</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>software.amazon.awssdk</groupId>
-            <artifactId>s3-transfer-manager</artifactId>
+            <artifactId>apache-client</artifactId>
         </dependency>
         <!--ymcloud-common工具包-->
         <dependency>

@@ -9,19 +9,17 @@ import com.ymcloud.pojo.query.admin.AdminFilePageQuery;
 import java.util.List;
 
 /**
- * @PackageName: com.ymcloud.core.web.dao
- * @ClassName: FileEntityService
  * @Author: Yemiao
- * @CreateTime: 2025-09-13  22:40
- * @Description: FileEntityService
+ * @CreateTime: 2025-09-13
+ * @Description: 逻辑文件实体访问接口
  */
 public interface FileEntityService extends IService<FileInfo> {
 
     /**
-     * 在分页和总数查询前过滤文件功能权限及资源归属
+     * 分页查询后台可管理文件
      * @param page 分页参数
      * @param query 文件筛选条件
-     * @return 已授权文件分页
+     * @return 文件分页结果
      */
     Page<FileInfo> pageAuthorized(Page<FileInfo> page, AdminFilePageQuery query);
 

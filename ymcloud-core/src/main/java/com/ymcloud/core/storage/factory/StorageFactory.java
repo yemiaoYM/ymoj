@@ -1,126 +1,152 @@
 package com.ymcloud.core.storage.factory;
 
-import cn.hutool.core.bean.BeanUtil;
-import com.ymcloud.core.storage.client.DefaultStorageClientImpl;
+import com.ymcloud.core.storage.client.S3StorageClient;
 import com.ymcloud.core.storage.client.StorageClient;
 import com.ymcloud.core.storage.config.StorageClientConfig;
 import com.ymcloud.core.storage.exception.S3StorageException;
-import com.ymcloud.core.storage.properties.StorageProperties;
+import com.ymcloud.core.storage.model.UploadedPart;
 import com.ymcloud.core.web.dao.StorageConfigEntityService;
 import com.ymcloud.pojo.entity.StorageConfig;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * @Author: Yemiao
  * @CreateTime: 2026-10-11
- * @Description: 按配置标识获取和复用 S3 存储客户端
+ * @Description: 缓存对象存储客户端并通过引用计数延迟释放旧连接，防止配置热更新掐断在途流
  */
 @Component
 public class StorageFactory {
 
+    private static final long CONFIG_REFRESH_NANOS = TimeUnit.SECONDS.toNanos(60);
+
     @Autowired
     private StorageConfigEntityService configs;
 
-    private final Map<String, StorageClient> clients = new ConcurrentHashMap<>();
+    private final Map<String, ManagedClient> clients = new ConcurrentHashMap<>();
     private final ReentrantReadWriteLock lifecycle = new ReentrantReadWriteLock();
+    private volatile DefaultCache defaultCache;
     private boolean closed;
 
     /**
      * 获取当前默认配置的客户端
-     * @return 工厂管理的共享客户端
+     * @return 受工厂生命周期管理的共享客户端
      */
     public StorageClient instance() {
-        StorageConfig config = configs.getDefaultForShare();
-        if (config == null) {
-            throw new S3StorageException("未设置默认存储配置");
-        }
-        return client(config);
+        String key = resolveDefaultConfigKey();
+        return instance(key);
     }
 
     /**
-     * 按配置标识获取客户端，配置变化时创建新实例并释放旧连接
-     * @param configKey 配置标识
-     * @return 对应当前配置的共享客户端
+     * 按配置标识获取客户端，优先复用缓存并在配置变更时安全切换
+     * @param configKey 存储配置标识
+     * @return 受工厂生命周期管理的共享客户端
      */
     public StorageClient instance(String configKey) {
-        if (configKey == null || configKey.isBlank()) {
+        if (!StringUtils.hasText(configKey)) {
             throw new S3StorageException("存储配置标识不能为空");
         }
-        StorageConfig config = configs.getByConfigKey(configKey);
-        if (config == null) {
+        long now = System.nanoTime();
+        ManagedClient cached = clients.get(configKey);
+        if (cached != null && !cached.isRetired() && now - cached.verifiedAtNanos < CONFIG_REFRESH_NANOS) {
+            return cached;
+        }
+        StorageConfig row = configs.getByConfigKey(configKey);
+        if (row == null) {
+            evict(configKey);
             throw new S3StorageException("存储配置不存在");
         }
-        return client(config);
-    }
-
-    /**
-     * 为数据库配置复用或创建客户端
-     * @param row 本次操作读取的存储配置
-     * @return 使用该配置的客户端
-     */
-    private StorageClient client(StorageConfig row) {
-        StorageClientConfig config = StorageClientConfig.fromProperties(BeanUtil.copyProperties(row, StorageProperties.class));
+        StorageClientConfig targetConfig = StorageClientConfig.fromEntity(row);
         var lock = lifecycle.readLock();
         lock.lock();
         try {
             if (closed) {
                 throw new S3StorageException("存储工厂已关闭");
             }
-            return clients.compute(row.getConfigKey(), (key, previous) -> {
-                if (previous != null && previous.isInitialized() && previous.verifyConfig(config)) {
+            ManagedClient[] retired = new ManagedClient[1];
+            ManagedClient active = clients.compute(configKey, (key, previous) -> {
+                if (previous != null && !previous.isRetired() && previous.delegate.config().equals(targetConfig)) {
+                    previous.verifiedAtNanos = now;
                     return previous;
                 }
                 if (previous != null) {
-                    previous.close();
+                    retired[0] = previous;
                 }
-                return createClient(key, config);
+                return new ManagedClient(new S3StorageClient(targetConfig), now);
             });
+            if (retired[0] != null) {
+                retired[0].retire();
+            }
+            return active;
         } finally {
             lock.unlock();
         }
     }
 
     /**
-     * 根据配置创建 S3 客户端，由工厂负责关闭
-     * @param key 配置标识
-     * @param config 已转换的客户端参数
-     * @return 独立客户端
+     * 驱逐指定配置标识的缓存客户端并延迟回收连接，确保在途传输不受影响
+     * @param configKey 已变更或删除的配置标识
      */
-    public StorageClient createClient(String key, StorageClientConfig config) {
-        return new DefaultStorageClientImpl(key, config);
-    }
-
-    /**
-     * 移除指定客户端并关闭连接，下次访问时根据配置重新创建
-     * @param configKey 配置标识
-     * @return 是否移除了已缓存的实例
-     */
-    public boolean remove(String configKey) {
-        if (configKey == null || configKey.isBlank()) {
-            return false;
+    public void evict(String configKey) {
+        if (!StringUtils.hasText(configKey)) {
+            return;
         }
         var lock = lifecycle.readLock();
         lock.lock();
         try {
-            StorageClient client = clients.remove(configKey);
-            if (client == null) {
-                return false;
+            ManagedClient removed = clients.remove(configKey);
+            if (removed != null) {
+                removed.retire();
             }
-            client.close();
-            return true;
+            DefaultCache currentDefault = defaultCache;
+            if (currentDefault != null && configKey.equals(currentDefault.configKey)) {
+                defaultCache = null;
+            }
         } finally {
             lock.unlock();
         }
     }
 
     /**
-     * 应用停止时释放所有传输连接和执行器
+     * 清除默认配置缓存，下次默认上传立即使用新默认配置
+     */
+    public void evictDefault() {
+        defaultCache = null;
+    }
+
+    /**
+     * 解析当前默认配置标识，减少高频读写对数据库的重复查询
+     * @return 默认存储配置标识
+     */
+    private String resolveDefaultConfigKey() {
+        long now = System.nanoTime();
+        DefaultCache cached = defaultCache;
+        if (cached != null && now - cached.loadedAtNanos < CONFIG_REFRESH_NANOS) {
+            return cached.configKey;
+        }
+        StorageConfig row = configs.getDefaultConfig();
+        if (row == null) {
+            defaultCache = null;
+            throw new S3StorageException("未设置默认存储配置");
+        }
+        defaultCache = new DefaultCache(row.getConfigKey(), now);
+        return row.getConfigKey();
+    }
+
+    /**
+     * 应用停止时标记所有缓存客户端退出并关闭空闲连接
      */
     @PreDestroy
     public void close() {
@@ -128,10 +154,203 @@ public class StorageFactory {
         lock.lock();
         try {
             closed = true;
-            clients.values().forEach(StorageClient::close);
+            defaultCache = null;
+            clients.values().forEach(ManagedClient::retire);
             clients.clear();
         } finally {
             lock.unlock();
+        }
+    }
+
+    /**
+     * 默认配置标识快照
+     */
+    private static final class DefaultCache {
+
+        private final String configKey;
+        private final long loadedAtNanos;
+
+        private DefaultCache(String configKey, long loadedAtNanos) {
+            this.configKey = configKey;
+            this.loadedAtNanos = loadedAtNanos;
+        }
+    }
+
+    /**
+     * 带在途引用计数的托管客户端，最后一个请求或流关闭后再真正关闭底层连接池
+     */
+    private static final class ManagedClient implements StorageClient {
+
+        private final S3StorageClient delegate;
+        private int inFlight;
+        private boolean retired;
+        private boolean closed;
+        private volatile long verifiedAtNanos;
+
+        private ManagedClient(S3StorageClient delegate, long verifiedAtNanos) {
+            this.delegate = delegate;
+            this.verifiedAtNanos = verifiedAtNanos;
+        }
+
+        private synchronized boolean isRetired() {
+            return retired;
+        }
+
+        private synchronized void acquire() {
+            if (retired) {
+                throw new S3StorageException("存储配置已更新，请重试当前操作");
+            }
+            inFlight++;
+        }
+
+        private void release() {
+            boolean shouldClose;
+            synchronized (this) {
+                inFlight--;
+                shouldClose = retired && inFlight == 0 && !closed;
+                if (shouldClose) {
+                    closed = true;
+                }
+            }
+            if (shouldClose) {
+                delegate.close();
+            }
+        }
+
+        private void retire() {
+            boolean shouldClose;
+            synchronized (this) {
+                retired = true;
+                shouldClose = inFlight == 0 && !closed;
+                if (shouldClose) {
+                    closed = true;
+                }
+            }
+            if (shouldClose) {
+                delegate.close();
+            }
+        }
+
+        @Override
+        public String configKey() {
+            return delegate.configKey();
+        }
+
+        @Override
+        public String buildObjectKey(Long objectId) {
+            return delegate.buildObjectKey(objectId);
+        }
+
+        @Override
+        public void putObject(String objectKey, InputStream input, long contentLength, String contentType) {
+            acquire();
+            try {
+                delegate.putObject(objectKey, input, contentLength, contentType);
+            } finally {
+                release();
+            }
+        }
+
+        @Override
+        public InputStream openObject(String objectKey) {
+            acquire();
+            try {
+                InputStream stream = delegate.openObject(objectKey);
+                return new ReleasingInputStream(stream, this);
+            } catch (RuntimeException e) {
+                release();
+                throw e;
+            }
+        }
+
+        @Override
+        public void deleteObject(String objectKey) {
+            acquire();
+            try {
+                delegate.deleteObject(objectKey);
+            } finally {
+                release();
+            }
+        }
+
+        @Override
+        public String createMultipartUpload(String objectKey, String contentType) {
+            acquire();
+            try {
+                return delegate.createMultipartUpload(objectKey, contentType);
+            } finally {
+                release();
+            }
+        }
+
+        @Override
+        public String uploadPart(String objectKey, String uploadId, int partNumber, InputStream input, long partSize) {
+            acquire();
+            try {
+                return delegate.uploadPart(objectKey, uploadId, partNumber, input, partSize);
+            } finally {
+                release();
+            }
+        }
+
+        @Override
+        public List<UploadedPart> listParts(String objectKey, String uploadId) {
+            acquire();
+            try {
+                return delegate.listParts(objectKey, uploadId);
+            } finally {
+                release();
+            }
+        }
+
+        @Override
+        public void completeMultipartUpload(String objectKey, String uploadId, List<UploadedPart> parts) {
+            acquire();
+            try {
+                delegate.completeMultipartUpload(objectKey, uploadId, parts);
+            } finally {
+                release();
+            }
+        }
+
+        @Override
+        public void abortMultipartUpload(String objectKey, String uploadId) {
+            acquire();
+            try {
+                delegate.abortMultipartUpload(objectKey, uploadId);
+            } finally {
+                release();
+            }
+        }
+
+        @Override
+        public void close() {
+            retire();
+        }
+    }
+
+    /**
+     * 在读取流关闭时精确释放一次托管客户端引用
+     */
+    private static final class ReleasingInputStream extends FilterInputStream {
+
+        private final ManagedClient owner;
+        private final AtomicBoolean released = new AtomicBoolean(false);
+
+        private ReleasingInputStream(InputStream in, ManagedClient owner) {
+            super(in);
+            this.owner = owner;
+        }
+
+        @Override
+        public void close() throws IOException {
+            try {
+                super.close();
+            } finally {
+                if (released.compareAndSet(false, true)) {
+                    owner.release();
+                }
+            }
         }
     }
 }

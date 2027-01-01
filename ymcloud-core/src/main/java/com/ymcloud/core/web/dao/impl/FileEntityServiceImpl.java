@@ -16,18 +16,18 @@ import java.util.List;
 
 /**
  * @Author: Yemiao
- * @CreateTime: 2025-09-13  22:41
- * @Description: FileEntityServiceImpl
+ * @CreateTime: 2025-09-13
+ * @Description: 逻辑文件实体访问实现
  */
 @Service
 public class FileEntityServiceImpl extends ServiceImpl<FileMapper, FileInfo>
         implements FileEntityService {
 
     /**
-     * 在分页和总数查询前过滤文件功能权限及资源归属
+     * 分页查询后台可管理文件
      * @param page 分页参数
      * @param query 文件筛选条件
-     * @return 已授权文件分页
+     * @return 文件分页结果
      */
     @Override
     public Page<FileInfo> pageAuthorized(Page<FileInfo> page, AdminFilePageQuery query) {

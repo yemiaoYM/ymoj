@@ -173,14 +173,24 @@
 //import
 import { useLoading } from '@/hooks/async/useLoading';
 import modal from '@/plugins/modal';
-import { ref, onMounted } from 'vue';
+import { ref, onBeforeUnmount, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { formatBinaryBytes, formatBytes } from '@/utils/utils';
+import { uploadFileWithResume } from '@/utils/chunkUpload';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
 import PlainTextViewer from '@/components/common/PlainTextViewer.vue';
-import type { ProblemCaseInfoVO } from '@/types/problem';
-import { getProblemTestCases, uploadTestCaseFiles, downloadTestCaseFile, deleteTestCaseFiles } from '@/api/problem';
+import type { ProblemCaseInfoVO, ProblemCasePublishDTO } from '@/types/problem';
+import {
+  completeTestCaseFile,
+  deleteTestCaseFiles,
+  downloadTestCaseFile,
+  getProblemTestCases,
+  initTestCaseFile,
+  publishTestCases,
+  uploadTestCasePart,
+  uploadTestCaseSingleFile,
+} from '@/api/problem';
 
 //data
 const route = useRoute();
@@ -195,6 +205,7 @@ const filePicker = ref<HTMLInputElement>();
 const version = ref<number | null>(null);
 const loaded = ref(false);
 const uploadProgress = ref(0);
+let uploadController: AbortController | null = null;
 const previewVisible = ref(false);
 const previewLoading = ref(false);
 const previewCaseName = ref('');
@@ -367,28 +378,107 @@ const uploadSelection = async (event: Event) => {
   if (!files.length || !loaded.value || uploading.value) {
     return;
   }
-  if (files.some(file => !/\.(in|out)$/.test(file.name) || file.size > MAX_FILE_SIZE)) {
-    ElMessage.warning('请选择 50 MB 以内的 .in 和 .out 文件');
-    return;
+  const byName = new Map<string, File>();
+  for (const file of files) {
+    if (!/\.(in|out)$/.test(file.name) || file.size > MAX_FILE_SIZE) {
+      ElMessage.warning('请选择 50 MB 以内的 .in 和 .out 文件');
+      return;
+    }
+    if (byName.has(file.name)) {
+      ElMessage.warning(`存在重名文件：${file.name}`);
+      return;
+    }
+    byName.set(file.name, file);
   }
-  const form = new FormData();
-  files.forEach(file => form.append('file', file));
-  if (version.value !== null) {
-    form.append('version', String(version.value));
+  const caseNames: string[] = [];
+  for (const name of byName.keys()) {
+    const base = name.slice(0, name.lastIndexOf('.'));
+    if (!base || base === '.' || base === '..') {
+      ElMessage.warning(`测试文件名无效：${name}`);
+      return;
+    }
+    const pair = `${base}${name.endsWith('.in') ? '.out' : '.in'}`;
+    if (!byName.has(pair)) {
+      ElMessage.warning('文件不配对，请成对选择 .in 和 .out 文件');
+      return;
+    }
+    if (name.endsWith('.in')) {
+      caseNames.push(base);
+    }
   }
+
+  const controller = new AbortController();
+  uploadController = controller;
   uploading.value = true;
   uploadProgress.value = 0;
   try {
-    await uploadTestCaseFiles(problemId.value, form, progressEvent => {
-      if (progressEvent.total) {
-        uploadProgress.value = Math.min(99, Math.round(progressEvent.loaded / progressEvent.total * 100));
+    const totalFiles = files.length;
+    let finishedFiles = 0;
+    let instantCount = 0;
+    const uploadedIds = new Map<string, string | number>();
+
+    const endpoints = {
+      init: (data: Parameters<typeof initTestCaseFile>[1], signal?: AbortSignal) =>
+        initTestCaseFile(problemId.value, data, signal),
+      uploadDirect: (
+        data: FormData,
+        onProgress?: Parameters<typeof uploadTestCaseSingleFile>[2],
+        signal?: AbortSignal,
+      ) => uploadTestCaseSingleFile(problemId.value, data, onProgress, signal),
+      uploadPart: (
+        sessionId: string,
+        partNumber: number,
+        data: FormData,
+        onProgress?: Parameters<typeof uploadTestCasePart>[4],
+        signal?: AbortSignal,
+      ) => uploadTestCasePart(problemId.value, sessionId, partNumber, data, onProgress, signal),
+      complete: (sessionId: string, signal?: AbortSignal) =>
+        completeTestCaseFile(problemId.value, sessionId, signal),
+    };
+
+    for (const file of files) {
+      const result = await uploadFileWithResume(
+        file,
+        endpoints,
+        progress => {
+          const fileRatio = progress.stage === 'hashing'
+            ? progress.percentage * 0.15
+            : (progress.stage === 'done' ? 100 : 15 + progress.percentage * 0.85);
+          uploadProgress.value = Math.min(99, Math.round(((finishedFiles * 100 + fileRatio) / totalFiles) * 0.96));
+        },
+        controller.signal,
+      );
+      if (result.instant) {
+        instantCount++;
       }
+      uploadedIds.set(file.name, result.file.id);
+      finishedFiles++;
+      uploadProgress.value = Math.min(96, Math.round((finishedFiles / totalFiles) * 96));
+    }
+
+    const cases = caseNames.map(name => {
+      const inputFileId = uploadedIds.get(`${name}.in`);
+      const outputFileId = uploadedIds.get(`${name}.out`);
+      if (inputFileId === undefined || outputFileId === undefined) {
+        throw new Error(`测试点 ${name} 缺少对应文件`);
+      }
+      return { name, inputFileId, outputFileId };
     });
+    const payload: ProblemCasePublishDTO = {
+      version: version.value,
+      cases,
+    };
+    await publishTestCases(problemId.value, payload);
     uploadProgress.value = 100;
-    ElMessage.success('测试点已发布');
+    ElMessage.success(instantCount > 0 ? `测试点已发布（${instantCount} 个文件命中去重秒传）` : '测试点已发布');
   } catch (error) {
-    ElMessage.error(getFileErrorMessage(error, '上传失败', '上传超时'));
+    if (!controller.signal.aborted) {
+      ElMessage.error(getFileErrorMessage(error, '上传失败', '上传超时'));
+    }
   } finally {
+    if (uploadController === controller) {
+      uploadController = null;
+    }
     await getList();
     uploading.value = false;
   }
@@ -396,6 +486,10 @@ const uploadSelection = async (event: Event) => {
 
 onMounted(() => {
   getList();
+});
+
+onBeforeUnmount(() => {
+  uploadController?.abort();
 });
 </script>
 

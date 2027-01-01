@@ -7,15 +7,17 @@ import com.ymcloud.common.exception.file.FileException;
 import com.ymcloud.core.security.utils.SecurityUtils;
 import com.ymcloud.core.web.dao.FileEntityService;
 import com.ymcloud.pojo.bo.FileUploadBO;
+import com.ymcloud.pojo.dto.admin.FileUploadInitDTO;
 import com.ymcloud.pojo.entity.FileInfo;
 import com.ymcloud.pojo.enums.FileBizType;
 import com.ymcloud.pojo.query.admin.AdminFilePageQuery;
 import com.ymcloud.pojo.vo.admin.AdminFileVO;
+import com.ymcloud.pojo.vo.admin.FileUploadInitVO;
+import com.ymcloud.pojo.vo.admin.FileUploadPartVO;
 import com.ymcloud.pojo.vo.common.PageVO;
 import com.ymcloud.web.service.admin.AdminFileService;
 import com.ymcloud.web.service.file.FileService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -28,10 +30,15 @@ import java.util.List;
 /**
  * @Author: Yemiao
  * @CreateTime: 2026-10-11
- * @Description: 文件管理过滤权限后分页，通用入口不修改业务关联或不可变测试数据
+ * @Description: 文件管理分页、直传、分片断点续传及通用文件删除实现
  */
 @Service
 public class AdminFileServiceImpl implements AdminFileService {
+
+    /**
+     * 后台通用文件分片上传允许的最大单文件大小：512 MiB
+     */
+    private static final long MAX_GENERAL_UPLOAD_BYTES = 512L * 1024 * 1024;
 
     @Autowired
     private FileEntityService fileEntityService;
@@ -53,7 +60,7 @@ public class AdminFileServiceImpl implements AdminFileService {
     }
 
     /**
-     * 按当前登录用户登记通用文件并返回管理页展示信息
+     * 按当前登录用户登记通用文件并保留真实媒体类型
      * @param file 管理员选择的文件
      * @return 已登记的文件信息
      */
@@ -61,7 +68,7 @@ public class AdminFileServiceImpl implements AdminFileService {
     public AdminFileVO upload(MultipartFile file) {
         FileUploadBO request = FileUploadBO.builder()
                 .fileName(file.getOriginalFilename())
-                .contentType(MediaType.APPLICATION_OCTET_STREAM_VALUE)
+                .contentType(file.getContentType())
                 .bizType(FileBizType.GENERAL)
                 .uploaderId(SecurityUtils.getUserId())
                 .build();
@@ -74,6 +81,58 @@ public class AdminFileServiceImpl implements AdminFileService {
     }
 
     /**
+     * 初始化通用文件秒传探测或分片上传会话
+     * @param init 文件名、大小与完整 SHA-256 摘要
+     * @return 秒传结果或分片会话参数
+     */
+    @Override
+    public FileUploadInitVO initUpload(FileUploadInitDTO init) {
+        FileUploadBO request = FileUploadBO.builder()
+                .fileName(init.getFileName())
+                .contentType(init.getContentType())
+                .bizType(FileBizType.GENERAL)
+                .uploaderId(SecurityUtils.getUserId())
+                .build();
+        return fileService.initUpload(request, init, MAX_GENERAL_UPLOAD_BYTES);
+    }
+
+    /**
+     * 上传通用文件分片会话中的单个分片
+     * @param sessionId 会话主键
+     * @param partNumber 分片序号，从 1 开始
+     * @param chunk 分片内容
+     * @return 已保存的分片回执
+     */
+    @Override
+    public FileUploadPartVO uploadPart(Long sessionId, int partNumber, MultipartFile chunk) {
+        try (InputStream input = chunk.getInputStream()) {
+            return fileService.uploadPart(sessionId, partNumber, SecurityUtils.getUserId(), input, chunk.getSize());
+        } catch (IOException e) {
+            throw new FileException("读取分片文件失败", e);
+        }
+    }
+
+    /**
+     * 合并通用文件分片并转换为后台文件视图
+     * @param sessionId 会话主键
+     * @return 已登记文件视图
+     */
+    @Override
+    public AdminFileVO completeUpload(Long sessionId) {
+        FileInfo completed = fileService.completeUpload(sessionId, SecurityUtils.getUserId());
+        return BeanUtil.copyProperties(completed, AdminFileVO.class);
+    }
+
+    /**
+     * 主动中止未完成的通用文件分片上传会话
+     * @param sessionId 会话主键
+     */
+    @Override
+    public void abortUpload(Long sessionId) {
+        fileService.abortUpload(sessionId, SecurityUtils.getUserId());
+    }
+
+    /**
      * 核对整组选中文件的管理权限后调用文件服务删除
      * @param fileIds 一个或多个文件主键
      */
@@ -81,7 +140,7 @@ public class AdminFileServiceImpl implements AdminFileService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(List<Long> fileIds) {
         if (fileIds.isEmpty()) {
-            throw new FileException("文件列表不能为空");
+            throw new FileException("文件列表不能为空", HttpStatus.BAD_REQUEST);
         }
         fileService.delete(fileIds);
     }

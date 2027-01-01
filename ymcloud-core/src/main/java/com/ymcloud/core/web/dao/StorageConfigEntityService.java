@@ -11,14 +11,14 @@ import com.ymcloud.pojo.entity.StorageConfig;
 public interface StorageConfigEntityService extends IService<StorageConfig> {
 
     /**
-     * 读取并锁定当前默认配置，保证上传登记期间存储位置稳定
-     * @return 已锁定的配置记录，不存在时为 null
+     * 读取当前默认启用的存储配置
+     * @return 默认存储配置，未设置时为空
      */
-    StorageConfig getDefaultForShare();
+    StorageConfig getDefaultConfig();
 
     /**
-     * 读取文件登记时使用的存储配置
-     * @param key 文件所属的存储配置标识
+     * 根据配置标识读取存储配置
+     * @param key 存储配置标识
      * @return 配置记录，已删除时为空
      */
     StorageConfig getByConfigKey(String key);

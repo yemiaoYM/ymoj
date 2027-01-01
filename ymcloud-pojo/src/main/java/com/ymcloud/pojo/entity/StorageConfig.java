@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
  */
 @Getter
 @Setter
+@ToString
 public class StorageConfig {
 
     /**
@@ -22,8 +24,15 @@ public class StorageConfig {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    /** 客户端配置标识 */
+    /**
+     * 客户端配置标识
+     */
     private String configKey;
+
+    /**
+     * 显式声明的存储协议驱动类型
+     */
+    private String driverType;
 
     /**
      * 是否为新上传使用的默认配置，数据库限制最多一条默认记录
@@ -40,29 +49,41 @@ public class StorageConfig {
      */
     private String region;
 
-    /** 对象存储桶 */
+    /**
+     * 对象存储桶
+     */
     private String bucketName;
 
-    /** 对象键前缀 */
+    /**
+     * 对象键前缀
+     */
     private String prefix;
 
-    /** 自定义访问域名 */
+    /**
+     * 自定义访问域名
+     */
     private String domain;
 
-    /** 是否使用 HTTPS，Y 或 N */
+    /**
+     * 是否使用 HTTPS，Y 或 N
+     */
     private String isHttps;
 
-    /** 桶访问策略，0 private、1 public、2 custom */
-    private String accessPolicy;
+    /**
+     * 是否启用 Path-Style 访问方式
+     */
+    private Boolean pathStyle;
 
     /**
      * 存储服务的访问标识，不得对外返回
      */
+    @ToString.Exclude
     private String accessKey;
 
     /**
      * 存储服务的访问密钥，不得对外返回
      */
+    @ToString.Exclude
     private String secretKey;
 
     /**
@@ -70,10 +91,14 @@ public class StorageConfig {
      */
     private String remark;
 
-    /** 创建配置的用户 ID */
+    /**
+     * 创建配置的用户 ID
+     */
     private Long createdBy;
 
-    /** 最后修改配置的用户 ID */
+    /**
+     * 最后修改配置的用户 ID
+     */
     private Long updatedBy;
 
     /**

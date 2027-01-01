@@ -5,11 +5,14 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ymcloud.common.constant.HttpStatus;
 import com.ymcloud.common.exception.file.FileException;
 import com.ymcloud.core.security.utils.SecurityUtils;
+import com.ymcloud.core.storage.config.StorageClientConfig;
 import com.ymcloud.core.storage.factory.StorageFactory;
 import com.ymcloud.core.web.dao.FileEntityService;
+import com.ymcloud.core.web.dao.FileUploadSessionEntityService;
 import com.ymcloud.core.web.dao.StorageConfigEntityService;
 import com.ymcloud.pojo.dto.admin.StorageConfigDTO;
 import com.ymcloud.pojo.entity.FileInfo;
+import com.ymcloud.pojo.entity.FileUploadSession;
 import com.ymcloud.pojo.entity.StorageConfig;
 import com.ymcloud.pojo.query.admin.StorageConfigPageQuery;
 import com.ymcloud.pojo.vo.common.PageVO;
@@ -24,10 +27,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.util.StringUtils;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * @Author: Yemiao
@@ -42,6 +45,9 @@ public class StorageConfigServiceImpl implements StorageConfigService {
 
     @Autowired
     private FileEntityService files;
+
+    @Autowired
+    private FileUploadSessionEntityService uploadSessions;
 
     @Autowired
     private StorageFactory storage;
@@ -95,13 +101,16 @@ public class StorageConfigServiceImpl implements StorageConfigService {
     }
 
     /**
-     * 按主键更新存储配置
+     * 按主键更新存储配置，事务提交后刷新对应缓存客户端
      * @param dto 新配置，凭据留空时保留原值
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(StorageConfigDTO dto) {
         requireSuperAdmin();
+        if (dto.getId() == null) {
+            throw new FileException("存储配置主键不能为空", HttpStatus.BAD_REQUEST);
+        }
         StorageConfig old = configs.lambdaQuery()
                 .eq(StorageConfig::getId, dto.getId())
                 .last("FOR UPDATE")
@@ -112,18 +121,17 @@ public class StorageConfigServiceImpl implements StorageConfigService {
         StorageConfig config = record(dto, old);
         if (!referencedKeys(List.of(old)).isEmpty()
                 && !(Objects.equals(old.getConfigKey(), config.getConfigKey())
+                && Objects.equals(old.getDriverType(), config.getDriverType())
                 && Objects.equals(old.getEndpoint(), config.getEndpoint())
                 && Objects.equals(old.getIsHttps(), config.getIsHttps())
-                && Objects.equals(old.getBucketName(), config.getBucketName())
-                && Objects.equals(old.getAccessPolicy(), config.getAccessPolicy()))) {
-            throw new FileException("已有文件使用此配置，不能更改配置标识、存储位置或访问策略", HttpStatus.BAD_REQUEST);
+                && Objects.equals(old.getPathStyle(), config.getPathStyle())
+                && Objects.equals(old.getBucketName(), config.getBucketName()))) {
+            throw new FileException("已有文件使用此配置，不能更改配置标识、驱动类型或存储位置", HttpStatus.BAD_REQUEST);
         }
         if (!configs.updateById(config)) {
             throw new FileException("更新存储配置失败");
         }
-        if (!old.getConfigKey().equals(config.getConfigKey())) {
-            releaseAfterCommit(List.of(old.getConfigKey()));
-        }
+        evictAfterCommit(List.of(old.getConfigKey(), config.getConfigKey()), false);
     }
 
     /**
@@ -152,33 +160,20 @@ public class StorageConfigServiceImpl implements StorageConfigService {
         if (!configs.removeByIds(ids)) {
             throw new FileException("删除存储配置失败");
         }
-        releaseAfterCommit(selected.stream().map(StorageConfig::getConfigKey).toList());
+        evictAfterCommit(selected.stream().map(StorageConfig::getConfigKey).toList(), false);
     }
 
     /**
-     * 删除或改名事务提交后释放本机工厂内的旧客户端
-     * @param keys 已停用的配置标识
-     */
-    private void releaseAfterCommit(List<String> keys) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            /**
-             * 配置变更生效后释放连接资源
-             */
-            @Override
-            public void afterCommit() {
-                keys.forEach(storage::remove);
-            }
-        });
-    }
-
-    /**
-     * 切换新上传使用的默认配置
+     * 切换新上传使用的默认配置并在事务提交后刷新默认配置缓存
      * @param id 配置主键
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void changeStatus(Long id) {
         requireSuperAdmin();
+        if (id == null) {
+            throw new FileException("存储配置主键不能为空", HttpStatus.BAD_REQUEST);
+        }
         List<StorageConfig> all = configs.lambdaQuery()
                 .orderByAsc(StorageConfig::getId)
                 .last("FOR UPDATE")
@@ -201,10 +196,28 @@ public class StorageConfigServiceImpl implements StorageConfigService {
                 .update()) {
             throw new FileException("切换默认存储失败");
         }
+        evictAfterCommit(List.of(), true);
     }
 
     /**
-     * 校验配置标识唯一性并准备本次保存的凭据
+     * 事务提交后刷新或驱逐本机缓存客户端，避免旧连接残留
+     * @param keys 需驱逐的配置标识
+     * @param evictDefault 是否清除默认配置缓存
+     */
+    private void evictAfterCommit(List<String> keys, boolean evictDefault) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                keys.stream().distinct().forEach(storage::evict);
+                if (evictDefault) {
+                    storage.evictDefault();
+                }
+            }
+        });
+    }
+
+    /**
+     * 校验配置标识唯一性并准备本次保存的凭据和驱动参数
      * @param dto 管理员提交的配置
      * @param old 现有记录，新增时为空
      * @return 待持久化配置
@@ -219,6 +232,8 @@ public class StorageConfigServiceImpl implements StorageConfigService {
         }
         StorageConfig config = BeanUtil.copyProperties(dto, StorageConfig.class);
         config.setConfigKey(key);
+        config.setDriverType(StringUtils.hasText(dto.getDriverType()) ? dto.getDriverType().trim() : StorageClientConfig.DRIVER_S3);
+        config.setPathStyle(!Boolean.FALSE.equals(dto.getPathStyle()));
         config.setId(old == null ? null : old.getId());
         config.setEndpoint(dto.getEndpoint().trim());
         config.setPrefix(Objects.toString(dto.getPrefix(), ""));
@@ -237,19 +252,27 @@ public class StorageConfigServiceImpl implements StorageConfigService {
     }
 
     /**
-     * 批量读取仍有文件引用的配置标识
-     * @param selected 当前页或待修改配置
-     * @return 已引用的配置标识
+     * 批量读取仍有文件记录或上传会话引用的配置标识
+     * @param selected 待检查配置集合
+     * @return 已被引用的配置标识集合
      */
     private Set<String> referencedKeys(Collection<StorageConfig> selected) {
         if (selected.isEmpty()) {
             return Set.of();
         }
-        return files.lambdaQuery()
+        List<String> keys = selected.stream().map(StorageConfig::getConfigKey).toList();
+        Set<String> used = new HashSet<>();
+        files.lambdaQuery()
                 .select(FileInfo::getService)
-                .in(FileInfo::getService, selected.stream().map(StorageConfig::getConfigKey).toList())
+                .in(FileInfo::getService, keys)
                 .groupBy(FileInfo::getService)
-                .list().stream().map(FileInfo::getService).collect(Collectors.toSet());
+                .list().forEach(item -> used.add(item.getService()));
+        uploadSessions.lambdaQuery()
+                .select(FileUploadSession::getService)
+                .in(FileUploadSession::getService, keys)
+                .groupBy(FileUploadSession::getService)
+                .list().forEach(item -> used.add(item.getService()));
+        return used;
     }
 
     /**

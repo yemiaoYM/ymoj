@@ -8,7 +8,7 @@ import java.net.URI;
 /**
  * @Author: Yemiao
  * @CreateTime: 2026-11-18
- * @Description: 为 SDK 端点、自定义域名和桶生成访问地址
+ * @Description: 为对象存储端点生成标准协议地址
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class BucketUrlUtil {
@@ -22,19 +22,5 @@ public final class BucketUrlUtil {
     public static URI endpoint(boolean useHttps, String address) {
         String host = address.trim().replaceFirst("(?i)^https?://", "").replaceFirst("/+$", "");
         return URI.create((useHttps ? "https://" : "http://") + host);
-    }
-
-    /**
-     * 根据寻址方式将桶名加入主机或路径
-     * @param base 服务地址
-     * @param bucket 目标桶名
-     * @param pathStyle 是否采用路径式访问
-     * @return 对象键之前的桶地址
-     */
-    public static String bucketUrl(URI base, String bucket, boolean pathStyle) {
-        if (pathStyle) {
-            return base + "/" + bucket;
-        }
-        return base.getScheme() + "://" + bucket + "." + base.getRawAuthority() + base.getRawPath();
     }
 }

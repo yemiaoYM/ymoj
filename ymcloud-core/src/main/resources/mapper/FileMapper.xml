@@ -10,11 +10,13 @@
     <select id="pageAuthorized" resultMap="authorizedEntityMap">
         <bind name="problemAttachment" value="@com.ymcloud.pojo.enums.FileBizType@PROBLEM.getCode()"/>
         <bind name="contestAttachment" value="@com.ymcloud.pojo.enums.FileBizType@CONTEST.getCode()"/>
+        <bind name="announcementAttachment" value="@com.ymcloud.pojo.enums.FileBizType@ANNOUNCEMENT.getCode()"/>
         <bind name="testData" value="@com.ymcloud.pojo.enums.FileBizType@TEST_DATA.getCode()"/>
         SELECT f.* FROM file f
         WHERE f.biz_type != #{testData}
-          AND (f.biz_type != #{problemAttachment} OR EXISTS (SELECT 1 FROM problem p WHERE p.id = f.biz_id))
-          AND (f.biz_type != #{contestAttachment} OR EXISTS (SELECT 1 FROM contest c WHERE c.id = f.biz_id))
+          AND (f.biz_type != #{problemAttachment} OR f.biz_id IS NULL OR EXISTS (SELECT 1 FROM problem p WHERE p.id = f.biz_id))
+          AND (f.biz_type != #{contestAttachment} OR f.biz_id IS NULL OR EXISTS (SELECT 1 FROM contest c WHERE c.id = f.biz_id))
+          AND (f.biz_type != #{announcementAttachment} OR f.biz_id IS NULL OR EXISTS (SELECT 1 FROM announcement a WHERE a.id = f.biz_id))
         <if test="query.fileName != null and query.fileName.trim() != ''">AND f.original_name LIKE CONCAT('%', #{query.fileName}, '%')</if>
         <if test="query.bizType != null">AND f.biz_type = #{query.bizType}</if>
         <if test="query.storageKey != null and query.storageKey.trim() != ''">AND f.service = #{query.storageKey}</if>

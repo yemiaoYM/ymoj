@@ -55,7 +55,6 @@ export type ProblemVO = {
   difficulty: number;
   /**
    * 判题方式：default=普通、spj=特殊、interactive=交互
-   * 当前支持 default 和基于 testlib 的 C++17 SPJ，interactive 暂不开放
    */
   judgeMode: ProblemJudgeMode;
   /**
@@ -187,7 +186,7 @@ export type AdminProblemVO = {
    */
   difficulty: number;
   /**
-   * 判题方式：default=普通、spj=特殊，交互判题暂不开放
+   * 判题方式：default=普通、spj=特殊、interactive=交互
    */
   judgeMode: ProblemJudgeMode;
   /**
@@ -264,7 +263,7 @@ export type AdminProblemDetailVO = {
    */
   difficulty: number;
   /**
-   * 判题方式：default=普通、spj=特殊，交互判题暂不开放
+   * 判题方式：default=普通、spj=特殊、interactive=交互
    */
   judgeMode: ProblemJudgeMode;
   /**
@@ -332,7 +331,7 @@ export type ProblemDTO = {
    */
   difficulty: number;
   /**
-   * 判题方式：default=普通、spj=特殊，交互判题暂不开放
+   * 判题方式：default=普通、spj=特殊、interactive=交互
    */
   judgeMode: ProblemJudgeMode;
   spjLanguage: string | null;
@@ -441,6 +440,18 @@ export type ProblemCaseInfoVO = {
 export type ProblemCaseListVO = {
   version: number | null;
   cases: ProblemCaseInfoVO[];
+};
+
+/**
+ * 批量发布测试点清单参数
+ */
+export type ProblemCasePublishDTO = {
+  version: number | null;
+  cases: Array<{
+    name: string;
+    inputFileId: string | number;
+    outputFileId: string | number;
+  }>;
 };
 
 /**

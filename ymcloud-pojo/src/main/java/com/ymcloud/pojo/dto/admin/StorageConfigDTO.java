@@ -1,6 +1,7 @@
 package com.ymcloud.pojo.dto.admin;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -15,7 +16,9 @@ import lombok.Setter;
 @Setter
 public class StorageConfigDTO {
 
-    /** 修改配置或切换默认时使用的主键 */
+    /**
+     * 修改配置或切换默认时使用的主键
+     */
     private Long id;
 
     /**
@@ -26,16 +29,31 @@ public class StorageConfigDTO {
     private String configKey;
 
     /**
+     * 存储协议驱动类型
+     */
+    @NotBlank(message = "请选择存储驱动类型")
+    @Pattern(regexp = "S3", message = "当前仅支持 S3 存储驱动")
+    private String driverType = "S3";
+
+    /**
      * 对象存储访问端点
      */
     @NotBlank(message = "请输入存储端点")
     @Size(max = 512)
     private String endpoint;
 
-    /** 是否使用 HTTPS，Y 为启用 */
+    /**
+     * 是否使用 HTTPS，Y 为启用
+     */
     @NotBlank(message = "请选择存储协议")
     @Pattern(regexp = "[YN]", message = "存储协议标记错误")
     private String isHttps;
+
+    /**
+     * 是否启用 Path-Style 访问方式
+     */
+    @NotNull(message = "请选择访问寻址方式")
+    private Boolean pathStyle = Boolean.TRUE;
 
     /**
      * 签名所用地域标识
@@ -43,20 +61,21 @@ public class StorageConfigDTO {
     @Size(max = 64)
     private String region;
 
-    /** 对象存储目录前缀 */
+    /**
+     * 对象存储目录前缀
+     */
     @Size(max = 255)
     private String prefix;
 
-    /** 自定义访问域名 */
+    /**
+     * 自定义访问域名
+     */
     @Size(max = 255)
     private String domain;
 
-    /** 桶策略，0 private、1 public、2 custom */
-    @NotBlank(message = "请输入桶策略")
-    @Pattern(regexp = "[012]", message = "桶策略编码错误")
-    private String accessPolicy = "0";
-
-    /** 对象存储桶 */
+    /**
+     * 对象存储桶
+     */
     @NotBlank(message = "请输入存储桶")
     @Size(max = 128)
     private String bucketName;

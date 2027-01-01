@@ -1,5 +1,7 @@
 package com.ymcloud.web.controller.admin.storage;
 
+import com.ymcloud.common.constant.HttpStatus;
+import com.ymcloud.common.exception.file.FileException;
 import com.ymcloud.common.result.Result;
 import com.ymcloud.pojo.dto.admin.StorageConfigDTO;
 import com.ymcloud.pojo.query.admin.StorageConfigPageQuery;
@@ -33,7 +35,7 @@ public class AdminStorageConfigController {
     private StorageConfigService configs;
 
     /**
-     * 查询存储配置，响应不包含明文或密文凭据。
+     * 查询存储配置，响应不包含明文或密文凭据
      * @param query 配置筛选与分页参数
      * @return 可管理的存储配置分页
      */
@@ -55,7 +57,7 @@ public class AdminStorageConfigController {
     }
 
     /**
-     * 创建存储配置，服务另行检查超级管理员身份。
+     * 创建存储配置，服务另行检查超级管理员身份
      * @param dto 配置参数，包含不能写入日志的凭据
      * @return 操作结果
      */
@@ -67,7 +69,7 @@ public class AdminStorageConfigController {
     }
 
     /**
-     * 修改指定存储配置，保留已有文件的定位约束。
+     * 修改指定存储配置，保留已有文件的定位约束
      * @param dto 配置参数，空凭据按服务规则保留旧值
      * @return 操作结果
      */
@@ -79,7 +81,7 @@ public class AdminStorageConfigController {
     }
 
     /**
-     * 删除未使用且未被引用的数据库存储配置。
+     * 删除未使用且未被引用的数据库存储配置
      * @param ids 配置主键集合
      * @return 操作结果
      */
@@ -98,6 +100,9 @@ public class AdminStorageConfigController {
     @PreAuthorize("hasRole('ROOT')")
     @PutMapping("/changeStatus")
     public Result<Void> changeStatus(@RequestBody StorageConfigDTO dto) {
+        if (dto == null || dto.getId() == null) {
+            throw new FileException("存储配置主键不能为空", HttpStatus.BAD_REQUEST);
+        }
         configs.changeStatus(dto.getId());
         return Result.ok();
     }

@@ -14,8 +14,6 @@ import com.ymcloud.web.service.file.FileService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayInputStream;
 import java.time.Duration;
@@ -28,7 +26,7 @@ import java.util.Set;
 /**
  * @Author: Yemiao
  * @CreateTime: 2026-10-29
- * @Description: 远程题面插图下载、格式识别与原图存储，完成后返回本站图片地址
+ * @Description: 远程题面插图下载、格式识别与原图存储，全部网络 IO 均在数据库事务之外执行
  */
 @Component
 public class RemoteProblemImages {
@@ -43,11 +41,8 @@ public class RemoteProblemImages {
     @Autowired
     private FileService storedFiles;
 
-    @Autowired
-    private PlatformTransactionManager transactionManager;
-
     /**
-     * 将题干及输入输出说明中的插图保存到当前存储，下载和格式校验均在数据库事务之外完成
+     * 将题干及输入输出说明中的插图保存到当前存储，单图写入独立完成去重和短事务落库
      * @param draft 已解析且公式已转换的远程草稿，成功后原地更新图片地址
      */
     public void importImages(RemoteProblemVO draft) {
@@ -79,17 +74,24 @@ public class RemoteProblemImages {
         Map<String, String> urls = new LinkedHashMap<>();
         if (!images.isEmpty()) {
             User user = SecurityUtils.getUser();
-            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            List<FileInfo> uploaded = new ArrayList<>();
+            try {
                 for (var entry : images.entrySet()) {
                     var image = entry.getValue();
                     FileInfo file = storedFiles.upload(new FileUploadBO(
-                            "problem-image." + image.format, "image/" + image.format,
-                            FileBizType.PROBLEM, null, user.getId()),
+                                    "problem-image." + image.format, "image/" + image.format,
+                                    FileBizType.PROBLEM, null, user.getId()),
                             new ByteArrayInputStream(image.bytes), image.bytes.length);
+                    uploaded.add(file);
                     fileIds.add(file.getId().toString());
-                    urls.put(entry.getKey(), FileConstants.PUBLIC_URL_PREFIX + file.getId().toString());
+                    urls.put(entry.getKey(), FileConstants.PUBLIC_URL_PREFIX + file.getId());
                 }
-            });
+            } catch (RuntimeException e) {
+                if (!uploaded.isEmpty()) {
+                    storedFiles.releaseInternal(uploaded);
+                }
+                throw e;
+            }
         }
         draft.setFileIds(fileIds);
         draft.setContent(ProblemImageReferences.replace(sections.get(0), references.get(0), urls));

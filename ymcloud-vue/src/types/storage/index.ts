@@ -21,7 +21,6 @@ export type StorageFileVO = {
    * 格式：yyyy-MM-dd HH:mm:ss
    */
   createdTime: string | null;
-  url: string | null;
 };
 
 /**
@@ -39,6 +38,36 @@ export type FilePageQuery = {
 };
 
 /**
+ * 文件秒传与分片上传初始化参数
+ */
+export type FileUploadInitDTO = {
+  fileName: string;
+  contentType?: string | null;
+  fileSize: number;
+  sha256: string;
+};
+
+/**
+ * 文件秒传或分片上传初始化响应
+ */
+export type FileUploadInitVO = {
+  status: 'INSTANT' | 'DIRECT' | 'RESUME' | 'UPLOADING';
+  sessionId: string | null;
+  chunkSize: number | null;
+  totalParts: number | null;
+  uploadedParts: number[] | null;
+  file: StorageFileVO | null;
+};
+
+/**
+ * 单分片上传回执
+ */
+export type FileUploadPartVO = {
+  partNumber: number;
+  etag: string;
+};
+
+/**
  * 保存存储配置参数
  */
 export type StorageConfigDTO = {
@@ -47,13 +76,14 @@ export type StorageConfigDTO = {
    * 存储配置唯一标识
    */
   configKey: string;
+  driverType: 'S3';
   endpoint: string;
   isHttps: 'Y' | 'N';
+  pathStyle: boolean;
   region: string;
   bucketName: string;
   prefix: string | null;
   domain: string | null;
-  accessPolicy: '0' | '1' | '2';
   accessKey?: string | null;
   secretKey?: string | null;
   remark?: string | null;
@@ -68,13 +98,14 @@ export type StorageConfigVO = {
    * 存储配置唯一标识
    */
   configKey: string;
+  driverType: 'S3';
   endpoint: string;
   isHttps: 'Y' | 'N';
+  pathStyle: boolean;
   region: string;
   bucketName: string;
   prefix: string | null;
   domain: string | null;
-  accessPolicy: '0' | '1' | '2';
   remark: string | null;
   status: 'Y' | 'N';
   referenced?: boolean | null;

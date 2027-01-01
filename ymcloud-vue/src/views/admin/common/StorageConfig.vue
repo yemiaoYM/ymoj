@@ -70,9 +70,7 @@
           <template #default="{ row }">{{ row.isHttps === 'Y' ? 'https' : 'http' }}://{{ row.endpoint }}</template>
         </el-table-column>
         <el-table-column label="存储桶" prop="bucketName" min-width="150" show-overflow-tooltip />
-        <el-table-column label="地域" min-width="116" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.region || '—' }}</template>
-        </el-table-column>
+        <el-table-column label="地域" prop="region" min-width="116" show-overflow-tooltip />
         <el-table-column label="状态" width="104" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 'Y' ? 'success' : 'info'" effect="dark">
@@ -80,9 +78,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="备注" min-width="160" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.remark || '—' }}</template>
-        </el-table-column>
+        <el-table-column label="备注" prop="remark" min-width="160" show-overflow-tooltip />
         <el-table-column label="操作" fixed="right" width="128" align="center">
           <template #default="{ row }">
             <x-flex class="row-actions" :wrap="false" :size="8" justify="center">
@@ -177,6 +173,11 @@
         <el-form-item label="配置标识" prop="configKey">
           <el-input v-model="form.configKey" maxlength="64" :disabled="locatorReadOnly" placeholder="例如 silo" />
         </el-form-item>
+        <el-form-item label="存储驱动" prop="driverType">
+          <el-select v-model="form.driverType" :disabled="locatorReadOnly" style="width: 100%">
+            <el-option label="S3 兼容协议" value="S3" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="连接地址" prop="endpoint">
           <el-input v-model="form.endpoint" :disabled="locatorReadOnly" placeholder="主机名或主机名:端口">
             <template #prefix>{{ form.isHttps === 'Y' ? 'https://' : 'http://' }}</template>
@@ -225,11 +226,10 @@
             <el-radio value="N">否</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="桶策略">
-          <el-radio-group v-model="form.accessPolicy" :disabled="locatorReadOnly">
-            <el-radio value="0">private</el-radio>
-            <el-radio value="1">public</el-radio>
-            <el-radio value="2">custom</el-radio>
+        <el-form-item label="Path-Style">
+          <el-radio-group v-model="form.pathStyle" :disabled="locatorReadOnly">
+            <el-radio :value="true">是</el-radio>
+            <el-radio :value="false">否</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="地域" prop="region">
@@ -281,13 +281,14 @@ const editingConfig = ref<StorageConfigVO | null>(null);
 const formRef = ref<FormInstance>();
 const initialFormData: StorageConfigDTO = {
   configKey: '',
+  driverType: 'S3',
   endpoint: '',
   isHttps: 'Y',
+  pathStyle: true,
   region: 'us-east-1',
   bucketName: '',
   prefix: null,
   domain: null,
-  accessPolicy: '0',
   accessKey: '',
   secretKey: '',
   remark: '',
@@ -352,13 +353,14 @@ const handleEdit = (row: StorageConfigVO) => runAction(async () => {
   form.value = {
     id: config.id,
     configKey: config.configKey,
+    driverType: config.driverType || 'S3',
     endpoint: config.endpoint,
     isHttps: config.isHttps,
+    pathStyle: config.pathStyle ?? true,
     region: config.region,
     bucketName: config.bucketName,
     prefix: config.prefix,
     domain: config.domain,
-    accessPolicy: config.accessPolicy,
     accessKey: '',
     secretKey: '',
     remark: config.remark || '',

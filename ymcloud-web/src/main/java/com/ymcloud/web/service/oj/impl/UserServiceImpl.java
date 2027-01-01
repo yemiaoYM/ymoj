@@ -38,6 +38,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
@@ -453,13 +455,12 @@ public class UserServiceImpl implements UserService {
     }
 
     /**
-     * 更新当前用户的公开头像 URL，提交后删除原头像对象
+     * 更新当前用户的公开头像 URL，并在数据库事务提交后刷新登录缓存
      * @param file 头像文件
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
     public void uploadAvatar(MultipartFile file) {
-        //获取当前用户
         LoginUser loginUser = SecurityUtils.getLoginUser();
         User user = loginUser.getUser();
         ImageUploadBO bo = ImageUploadBO.builder()
@@ -474,9 +475,13 @@ public class UserServiceImpl implements UserService {
         if (!updated) {
             throw new UserException("用户头像更新失败，请稍后再试");
         }
-        //刷新当前用户缓存
-        user.setAvatar(url);
-        tokenService.setLoginUser(loginUser);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                user.setAvatar(url);
+                tokenService.setLoginUser(loginUser);
+            }
+        });
     }
 
     /**

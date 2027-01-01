@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 /**
  * @Author: Yemiao
  * @CreateTime: 2026-10-11
- * @Description: 后台文件元数据及当前用户的操作权限
+ * @Description: 后台文件列表展示视图
  */
 @Data
 public class AdminFileVO {
@@ -67,12 +67,4 @@ public class AdminFileVO {
      * 文件创建时间
      */
     private LocalDateTime createdTime;
-
-    /**
-     * 文件表登记的对象存储地址
-     */
-    private String url;
-
-
-
 }

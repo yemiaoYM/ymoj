@@ -27,6 +27,7 @@ public class FileUploadBO {
     /**
      * 文件所属业务类别
      */
+    @Builder.Default
     private FileBizType bizType = FileBizType.GENERAL;
 
     /**

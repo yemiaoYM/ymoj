@@ -10,11 +10,19 @@ import type {
   SpjCompileResult,
   ProblemDTO,
   ProblemCaseListVO,
+  ProblemCasePublishDTO,
   RemoteProblemRequest,
   RemoteProblemDraft,
   LanguageTableVO,
 } from '@/types/problem';
 import type { ApiResult, PageVO } from '@/types';
+import type {
+  FileUploadInitDTO,
+  FileUploadInitVO,
+  FileUploadPartVO,
+  StorageFileVO,
+} from '@/types/storage';
+import type { AxiosProgressEvent } from 'axios';
 
 /**
  * 获取题目列表
@@ -161,23 +169,107 @@ export function getProblemTestCases(problemId: number) {
 }
 
 /**
- * 上传测试用例文件
- * @param problemId 题目ID
- * @param files 文件列表
- * @param onUploadProgress 上传进度回调
- * @returns 发布后的清单版本
+ * 初始化单个测试文件的秒传探测或分片上传会话
+ * @param problemId 题目数据库 ID
+ * @param data 文件名、大小与完整 SHA-256 摘要
+ * @param signal 可选取消信号
+ * @returns 包含秒传结果或分片会话参数的完整响应
  */
-export function uploadTestCaseFiles(problemId: number, files: FormData, onUploadProgress?: (event: {
-  loaded: number;
-  total?: number;
-}) => void) {
-  return request<ApiResult<number>>({
-    url: `/admin/problem/${problemId}/testcases/upload`,
+export function initTestCaseFile(problemId: number, data: FileUploadInitDTO, signal?: AbortSignal) {
+  return request<ApiResult<FileUploadInitVO>>({
+    url: `/admin/problem/${problemId}/testcases/files/init`,
     method: 'POST',
-    data: files,
-    timeout: 5 * 60 * 1000,
-    onUploadProgress,
+    data,
+    signal,
     skipErrorMessage: true,
+    timeout: 60000,
+  });
+}
+
+/**
+ * 单请求直传不超过分片阈值的单个测试文件
+ * @param problemId 题目数据库 ID
+ * @param data 包含单个 file 字段的表单数据
+ * @param onUploadProgress 上传进度回调
+ * @param signal 可选取消信号
+ * @returns 包含已登记文件元数据的完整响应
+ */
+export function uploadTestCaseSingleFile(
+  problemId: number,
+  data: FormData,
+  onUploadProgress?: (event: AxiosProgressEvent) => void,
+  signal?: AbortSignal,
+) {
+  return request<ApiResult<StorageFileVO>>({
+    url: `/admin/problem/${problemId}/testcases/files/upload`,
+    method: 'POST',
+    data,
+    onUploadProgress,
+    signal,
+    skipErrorMessage: true,
+    timeout: 120000,
+  });
+}
+
+/**
+ * 上传测试文件分片会话中的单个分片
+ * @param problemId 题目数据库 ID
+ * @param sessionId 分片会话主键
+ * @param partNumber 分片序号，从 1 开始
+ * @param data 包含单分片 file 字段的表单数据
+ * @param onUploadProgress 分片上传进度回调
+ * @param signal 可选取消信号
+ * @returns 包含分片回执的完整响应
+ */
+export function uploadTestCasePart(
+  problemId: number,
+  sessionId: string,
+  partNumber: number,
+  data: FormData,
+  onUploadProgress?: (event: AxiosProgressEvent) => void,
+  signal?: AbortSignal,
+) {
+  return request<ApiResult<FileUploadPartVO>>({
+    url: `/admin/problem/${problemId}/testcases/files/${sessionId}/parts/${partNumber}`,
+    method: 'PUT',
+    data,
+    onUploadProgress,
+    signal,
+    skipErrorMessage: true,
+    timeout: 180000,
+  });
+}
+
+/**
+ * 合并测试文件分片会话并登记文件记录
+ * @param problemId 题目数据库 ID
+ * @param sessionId 分片会话主键
+ * @param signal 可选取消信号
+ * @returns 包含合并后文件信息的完整响应
+ */
+export function completeTestCaseFile(problemId: number, sessionId: string, signal?: AbortSignal) {
+  return request<ApiResult<StorageFileVO>>({
+    url: `/admin/problem/${problemId}/testcases/files/${sessionId}/complete`,
+    method: 'POST',
+    signal,
+    skipErrorMessage: true,
+    timeout: 180000,
+  });
+}
+
+/**
+ * 按已上传测试文件主键批量发布或更新测试点清单
+ * @param problemId 题目数据库 ID
+ * @param data 编辑基线版本及成对测试点文件引用
+ * @returns 包含新清单版本的完整响应
+ */
+export function publishTestCases(problemId: number, data: ProblemCasePublishDTO) {
+  return request<ApiResult<number>>({
+    url: `/admin/problem/${problemId}/testcases/publish`,
+    method: 'POST',
+    data,
+    skipErrorMessage: true,
+    timeout: 60000,
   });
 }
 
