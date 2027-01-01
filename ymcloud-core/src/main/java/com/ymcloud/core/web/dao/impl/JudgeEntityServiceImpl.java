@@ -16,11 +16,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * @PackageName: com.ymcloud.core.web.dao.impl
- * @ClassName: JudgeEntityServiceImpl
  * @Author: Yemiao
  * @CreateTime: 2025-07-26  00:52
- * @Description: JudgeEntityServiceImpl
+ * @Description: 判题记录实体访问实现
  */
 @Service
 public class JudgeEntityServiceImpl extends ServiceImpl<JudgeMapper, Judge> implements JudgeEntityService {

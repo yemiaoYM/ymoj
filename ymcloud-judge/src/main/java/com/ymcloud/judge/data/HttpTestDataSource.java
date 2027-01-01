@@ -200,10 +200,6 @@ public class HttpTestDataSource implements TestDataSource, AutoCloseable {
             log.debug("Worker 测试数据接口响应 problem={} version={} file={} status={} bytes={}",
                     problemId, version, fileId, status, contentLength);
             return body;
-        } catch (IOException e) {
-            log.warn("Worker 测试数据接口请求失败 problem={} version={} file={} status={} cause={}",
-                    problemId, version, fileId, status, e.getClass().getSimpleName());
-            throw e;
         } finally {
             if (!opened && body != null) {
                 body.close();
@@ -233,11 +229,15 @@ public class HttpTestDataSource implements TestDataSource, AutoCloseable {
             return response;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Worker 数据请求被中断");
+            throw new IOException("Worker 数据请求被中断", e);
         } catch (TimeoutException e) {
-            throw new SocketTimeoutException("读取测试数据接口超时");
-        } catch (ExecutionException | CancellationException e) {
-            throw new IOException("Worker 数据请求失败或已停止");
+            SocketTimeoutException timeout = new SocketTimeoutException("读取测试数据接口超时");
+            timeout.initCause(e);
+            throw timeout;
+        } catch (ExecutionException e) {
+            throw new IOException("Worker 数据请求失败", e.getCause());
+        } catch (CancellationException e) {
+            throw new IOException("Worker 数据请求已停止", e);
         } finally {
             pending.remove(future);
             if (!received) {
@@ -312,7 +312,7 @@ public class HttpTestDataSource implements TestDataSource, AutoCloseable {
             } catch (RuntimeException e) {
                 bodies.remove(input);
                 closeQuietly(input);
-                throw new IOException("Worker 数据客户端已停止");
+                throw new IOException("Worker 数据客户端已停止", e);
             }
         }
 
@@ -415,7 +415,7 @@ public class HttpTestDataSource implements TestDataSource, AutoCloseable {
             if (failure.getCause() instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            return new IOException("Worker 测试数据读取失败、中断或超时");
+            return new IOException("Worker 测试数据读取失败、中断或超时", failure);
         }
 
         /**

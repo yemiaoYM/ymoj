@@ -86,7 +86,7 @@ public class JudgeMessagingConfig {
     }
 
     /**
-     * 声明保留失败任务的死信队列。
+     * 声明保留失败任务的死信队列
      * @param name 任务队列名
      * @return 持久死信队列
      */
@@ -94,6 +94,19 @@ public class JudgeMessagingConfig {
     public Queue deadQueue(
             @Value("${ymcloud.judge.task-queue:" + RabbitMQConstants.JUDGE_QUEUE + "}") String name) {
         return QueueBuilder.durable(name + ".dead").build();
+    }
+
+    /**
+     * 声明与 Worker 一致的 SPJ 与交互程序编译预检队列，避免 Web 先于 Worker 启动时首次编译找不到队列
+     * @return 有界且带过期时间的编译请求队列
+     */
+    @Bean("judgeSpjCompileQueue")
+    public Queue spjCompileQueue() {
+        return QueueBuilder.durable(RabbitMQConstants.SPJ_COMPILE_QUEUE)
+                .ttl((int) JudgeConstants.SPJ_COMPILE_TIMEOUT_MILLIS)
+                .maxLength(32)
+                .overflow(QueueBuilder.Overflow.rejectPublish)
+                .build();
     }
 
     /**

@@ -52,10 +52,10 @@ public class JudgeDispatchPublisher {
     @Value("${ymcloud.judge.task-routing-key:" + RabbitMQConstants.JUDGE_ROUTING_KEY + "}")
     private String routingKey;
 
-    private boolean unavailable;
+    private volatile boolean unavailable;
 
     /**
-     * 按批次处理到期、恢复和待发布任务，数据库故障保留任务等待恢复。
+     * 按批次处理到期、恢复和待发布任务，数据库故障保留任务等待恢复
      */
     @Scheduled(fixedDelayString = "${ymcloud.judge.dispatch.poll-interval-ms:1000}")
     public void tick() {
@@ -206,7 +206,7 @@ public class JudgeDispatchPublisher {
                 .set(JudgeDispatch::getLeaseToken, null)
                 .set(JudgeDispatch::getLeaseUntil, null)
                 .update();
-        log.info("判题任务发布已确认，提交编号：{}，执行编号：{}，发布次数：{}，恢复次数：{}",
+        log.debug("判题任务发布已确认，提交编号：{}，执行编号：{}，发布次数：{}，恢复次数：{}",
                 dispatch.getSubmissionId(), dispatch.getExecutionId(),
                 dispatch.getPublishAttempts() + 1, dispatch.getRecoveryAttempts());
         if (!waiting) {
@@ -243,7 +243,7 @@ public class JudgeDispatchPublisher {
     }
 
     /**
-     * 按批次收敛超过总截止的任务，通过结果事务生成安全终态。
+     * 按批次收敛超过总截止的任务，通过结果事务生成安全终态
      */
     private void expireTasks() {
         List<JudgeDispatch> expired = dispatches.lambdaQuery()
@@ -258,7 +258,7 @@ public class JudgeDispatchPublisher {
     }
 
     /**
-     * 恢复等待超时的执行，保留快照并限制恢复次数。
+     * 恢复等待超时的执行，保留快照并限制恢复次数
      */
     private void recoverTasks() {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);

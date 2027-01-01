@@ -88,7 +88,7 @@ public class JudgeListener {
             return;
         }
         Timer.Sample sample = Timer.start(metrics);
-        log.info("Worker 接收评测任务 submission={} execution={} strategy={} mode={} redelivered={}",
+        log.debug("Worker 接收评测任务 submission={} execution={} strategy={} mode={} redelivered={}",
                 task.getSubmissionId(),
                 task.getExecutionId(),
                 task.getStrategy(),
@@ -158,13 +158,13 @@ public class JudgeListener {
             }
             return;
         }
-        if (claim.getCompleted() != null) {
+        if (claim.isCompleted()) {
             metrics.counter("ymcloud.judge.task.duplicate").increment();
             log.debug("Worker 重复任务复用已完成结果 submission={} execution={}",
                     task.getSubmissionId(),
                     task.getExecutionId());
-            JudgeResult completed = recovered(task, claim.getCompleted());
-            if (completed != claim.getCompleted()) {
+            JudgeResult completed = recovered(task, claim.getResult());
+            if (completed != claim.getResult()) {
                 journal.save(task.getExecutionId(), claim.getDigest(), completed);
                 store.repairCompleted(task, completed);
             }
@@ -189,7 +189,7 @@ public class JudgeListener {
                               long delivery) throws Exception {
         long started = System.nanoTime();
         try (WorkerExecutionStore.Lease lease = claim.getLease()) {
-            log.info("Worker 开始处理评测任务 submission={} execution={} attempt={}",
+            log.debug("Worker 开始处理评测任务 submission={} execution={} attempt={}",
                     task.getSubmissionId(),
                     task.getExecutionId(),
                     lease.attempt());
@@ -242,7 +242,7 @@ public class JudgeListener {
                         lease.attempt());
             }
             channel.basicAck(delivery, false);
-            log.info("Worker 评测任务处理完成 submission={} execution={} attempt={} status={} elapsedMs={}",
+            log.debug("Worker 评测任务处理完成 submission={} execution={} attempt={} status={} elapsedMs={}",
                     task.getSubmissionId(),
                     task.getExecutionId(),
                     lease.attempt(),
@@ -279,7 +279,7 @@ public class JudgeListener {
         if (result == null) {
             return null;
         }
-        log.info("Worker 恢复本地终态记录 submission={} execution={} attempt={}",
+        log.debug("Worker 恢复本地终态记录 submission={} execution={} attempt={}",
                 task.getSubmissionId(), task.getExecutionId(), lease.attempt());
         JudgeResult validated = recovered(task, result);
         if (validated != result) {
@@ -336,7 +336,7 @@ public class JudgeListener {
         try {
             publisher.publish(result);
             channel.basicAck(delivery, false);
-            log.info("Worker 过期任务终态确认完成 submission={} execution={} status={}",
+            log.debug("Worker 过期任务终态确认完成 submission={} execution={} status={}",
                     task.getSubmissionId(),
                     task.getExecutionId(),
                     result.getStatus());
@@ -351,14 +351,14 @@ public class JudgeListener {
     }
 
     /**
-     * 校验恢复结果身份和终态内容，损坏结果转换为当前执行的系统错误
+     * 校验恢复结果身份和终态内容，缺失或损坏结果转换为当前执行的系统错误
      * @param task 当前任务快照
-     * @param result 非 null 的待恢复结果
+     * @param result 待恢复结果，损坏时可为 null
      * @return 合法原结果或安全系统错误
      */
     private JudgeResult recovered(JudgeTask task, JudgeResult result) {
-        boolean valid = result.isTerminal() && result.getSequence() == 3 && result.getStatus() != null
-                && result.getStatus().isTerminal()
+        boolean valid = result != null && result.isTerminal() && result.getSequence() == 3
+                && result.getStatus() != null && result.getStatus().isTerminal()
                 && Objects.equals(task.getExecutionId(), result.getExecutionId())
                 && Objects.equals(task.getSubmissionId(), result.getSubmissionId())
                 && Objects.equals(task.getProblemId(), result.getProblemId())

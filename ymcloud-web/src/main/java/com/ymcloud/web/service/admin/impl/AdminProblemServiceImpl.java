@@ -224,7 +224,7 @@ public class AdminProblemServiceImpl implements AdminProblemService {
         //题目测试用例
         List<ProblemCaseVO> problemCaseList = problemDTO.getProblemCaseList();
         problem.setExamples(JSON.toJSONString(problemCaseList == null ? List.of() : problemCaseList));
-        boolean clearSpj = !ProblemConstants.JUDGE_MODE_SPJ.equals(problem.getJudgeMode());
+        boolean clearSpj = ProblemConstants.JUDGE_MODE_DEFAULT.equals(problem.getJudgeMode());
         boolean update = problemEntityService.lambdaUpdate()
                 .eq(Problem::getId, id)
                 .set(problem.getSource() == null, Problem::getSource, null)
@@ -255,24 +255,25 @@ public class AdminProblemServiceImpl implements AdminProblemService {
     }
 
     /**
-     * 拒绝尚未实现的交互判题配置
+     * 校验题目判题方式是否在当前支持范围内
      * @param judgeMode 题目判题方式
      * @throws ProblemException 判题方式不受支持
      */
     private void validateJudgeMode(String judgeMode) {
         if (!ProblemConstants.JUDGE_MODE_DEFAULT.equals(judgeMode)
-                && !ProblemConstants.JUDGE_MODE_SPJ.equals(judgeMode)) {
-            throw new ProblemException("目前仅支持普通判题和特殊判题", HttpStatus.BAD_REQUEST);
+                && !ProblemConstants.JUDGE_MODE_SPJ.equals(judgeMode)
+                && !ProblemConstants.JUDGE_MODE_INTERACTIVE.equals(judgeMode)) {
+            throw new ProblemException("目前仅支持普通判题、特殊判题和交互判题", HttpStatus.BAD_REQUEST);
         }
     }
 
     /**
-     * 保存源码时要求本次编译凭据，未修改的已保存版本可直接复用
+     * 保存 SPJ 或交互程序源码时要求本次编译凭据，未修改的已保存版本可直接复用
      * @param problem 待保存的题目
      * @param existing 已锁定的原题，新增为 null
      */
     private void configureSpj(Problem problem, Problem existing) {
-        if (!ProblemConstants.JUDGE_MODE_SPJ.equals(problem.getJudgeMode())) {
+        if (ProblemConstants.JUDGE_MODE_DEFAULT.equals(problem.getJudgeMode())) {
             problem.setSpjCode(null);
             problem.setSpjLanguage(null);
             problem.setSpjDigest(null);

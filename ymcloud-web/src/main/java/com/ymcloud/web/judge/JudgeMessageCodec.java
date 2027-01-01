@@ -11,6 +11,9 @@ import com.ymcloud.pojo.bo.judge.SpjCompileRequest;
 import com.ymcloud.pojo.bo.judge.SpjCompileResult;
 import org.springframework.stereotype.Component;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -55,51 +58,90 @@ public class JudgeMessageCodec {
             checkLength(payload, message instanceof JudgeResult ? MAX_RESULT_MESSAGE_BYTES : MAX_TASK_MESSAGE_BYTES);
             return payload;
         } catch (JsonProcessingException e) {
-            // Jackson 的异常可能携带私有代码或结果正文，不向消息框架传递原始异常。
-            throw new IllegalArgumentException("判题消息序列化失败");
+            throw new IllegalArgumentException("判题消息序列化失败", e);
         }
     }
 
     /**
-     * 解析任务快照，身份和业务约束由调用入口继续校验。
+     * 解析任务快照，身份和业务约束由调用入口继续校验
      * @param payload 单份任务 JSON
      * @return 非 null 的任务对象
      * @throws IllegalArgumentException 消息为空、超限或格式非法
      */
     public JudgeTask task(String payload) {
-        return read(payload, JudgeTask.class, MAX_TASK_MESSAGE_BYTES);
+        checkLength(payload, MAX_TASK_MESSAGE_BYTES);
+        return parse(payload, JudgeTask.class);
     }
 
     /**
-     * 解析结果消息，执行身份和状态转换由结果服务校验。
+     * 解析数据库持久结果快照，执行身份和状态转换由结果服务校验
      * @param payload 单份结果 JSON
      * @return 非 null 的结果对象
      * @throws IllegalArgumentException 消息为空、超限或格式非法
      */
     public JudgeResult result(String payload) {
-        return read(payload, JudgeResult.class, MAX_RESULT_MESSAGE_BYTES);
+        checkLength(payload, MAX_RESULT_MESSAGE_BYTES);
+        return parse(payload, JudgeResult.class);
     }
 
     /**
-     * 严格解析 SPJ 编译响应，不信任消息类型头
-     * @param payload 有界响应 JSON
-     * @return 编译响应，身份由调用方核对
+     * 从原始 UTF-8 消息字节直接解析结果，避免重复编码检查字节长度
+     * @param body 原始 AMQP 消息字节
+     * @return 非 null 的结果对象
+     * @throws IllegalArgumentException 消息超限、非合法 UTF-8 或格式非法
      */
-    public SpjCompileResult spjResult(String payload) {
-        return read(payload, SpjCompileResult.class, MAX_SPJ_RESULT_MESSAGE_BYTES);
+    public JudgeResult result(byte[] body) {
+        return readBytes(body, JudgeResult.class, MAX_RESULT_MESSAGE_BYTES);
     }
 
     /**
-     * 按固定契约解析，拒绝重复字段和尾随 JSON，不向异常传播私有正文
-     * @param payload JSON 消息正文
-     * @param type 调用方指定的任务或结果契约类型
-     * @param maxBytes 当前消息类型允许的最大字节数
+     * 严格解析 SPJ 或交互程序编译响应，不信任消息类型头
+     * @param body 原始 AMQP 响应字节
+     * @return 编译响应，身份由调用方核对
+     * @throws IllegalArgumentException 消息超限、非合法 UTF-8 或格式非法
+     */
+    public SpjCompileResult spjResult(byte[] body) {
+        return readBytes(body, SpjCompileResult.class, MAX_SPJ_RESULT_MESSAGE_BYTES);
+    }
+
+    /**
+     * 按字节上限校验并严格解码 UTF-8，再解析固定契约对象
+     * @param body 原始消息字节
+     * @param type 目标契约类型
+     * @param maxBytes 允许的最大字节数
+     * @param <T> 契约类型
+     * @return 非 null 的消息对象
+     * @throws IllegalArgumentException 字节超限、编码非法或 JSON 无效
+     */
+    private <T> T readBytes(byte[] body, Class<T> type, int maxBytes) {
+        if (body == null || body.length == 0 || body.length > maxBytes) {
+            throw new IllegalArgumentException("判题消息为空或超出大小限制");
+        }
+        String payload;
+        try {
+            payload = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(body))
+                    .toString();
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException("判题消息不是合法的 UTF-8 编码", e);
+        }
+        if (payload.isBlank()) {
+            throw new IllegalArgumentException("判题消息为空或超出大小限制");
+        }
+        return parse(payload, type);
+    }
+
+    /**
+     * 按固定契约解析，拒绝重复字段和尾随 JSON
+     * @param payload 已完成容量校验的 JSON 正文
+     * @param type 调用方指定的契约类型
      * @param <T> 消息契约类型
      * @return 非 null 的消息对象
-     * @throws IllegalArgumentException 消息超限或格式非法
+     * @throws IllegalArgumentException 格式非法或解析结果为 null
      */
-    private <T> T read(String payload, Class<T> type, int maxBytes) {
-        checkLength(payload, maxBytes);
+    private <T> T parse(String payload, Class<T> type) {
         try {
             T message = objectMapper.readerFor(type)
                     .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -110,19 +152,22 @@ public class JudgeMessageCodec {
             }
             return message;
         } catch (JsonProcessingException e) {
-            throw new IllegalArgumentException("判题消息格式无效");
+            throw new IllegalArgumentException("判题消息格式无效", e);
         }
     }
 
     /**
-     * 校验消息大小，计入 UTF-8 多字节字符及 JSON 转义后的实际长度。
+     * 校验字符串形式的 UTF-8 字节上限，短于三分之一上限时跳过整串重编码
      * @param payload 序列化后的 JSON，不允许空白
      * @param maxBytes 当前消息类型允许的最大字节数
      * @throws IllegalArgumentException 消息为空或超过限制
      */
     private void checkLength(String payload, int maxBytes) {
-        if (payload == null || payload.isBlank() || payload.length() > maxBytes
-                || payload.getBytes(StandardCharsets.UTF_8).length > maxBytes) {
+        if (payload == null || payload.isBlank() || payload.length() > maxBytes) {
+            throw new IllegalArgumentException("判题消息为空或超出大小限制");
+        }
+        if (payload.length() > maxBytes / 3
+                && payload.getBytes(StandardCharsets.UTF_8).length > maxBytes) {
             throw new IllegalArgumentException("判题消息为空或超出大小限制");
         }
     }

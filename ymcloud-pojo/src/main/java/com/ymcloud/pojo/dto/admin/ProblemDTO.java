@@ -88,27 +88,33 @@ public class ProblemDTO {
     private Integer difficulty;
 
     /**
-     * 判题方式：default=普通、spj=特殊，交互判题暂不开放
+     * 判题方式：default=普通、spj=特殊、interactive=交互
      */
     @NotBlank(message = "请选择题目判题方式")
     @Pattern(regexp = "default|spj|interactive", message = "判题方式参数非法")
     private String judgeMode;
 
-    @Pattern(regexp = "C\\+\\+", message = "testlib SPJ 仅支持 C++")
+    /**
+     * testlib 校验或交互程序语言，普通判题可为空
+     */
+    @Pattern(regexp = "C\\+\\+", message = "testlib 校验或交互程序仅支持 C++")
     private String spjLanguage;
 
-    @Size(max = 65535, message = "SPJ 源码不能超过65535个字符")
+    /**
+     * testlib 校验或交互程序源码，普通判题可为空，不参与日志输出
+     */
+    @Size(max = 65535, message = "校验或交互程序源码不能超过65535个字符")
     @ToString.Exclude
     private String spjCode;
 
     /**
-     * SPJ 模式必须同时提交语言和源码
-     * @return 特殊判题配置是否完整
+     * SPJ 与交互判题模式必须同时提交语言和源码
+     * @return 校验或交互程序配置是否完整
      */
     @JsonIgnore
-    @AssertTrue(message = "特殊判题必须填写 SPJ 语言和源码")
+    @AssertTrue(message = "特殊判题和交互判题必须填写程序语言和源码")
     public boolean isSpjConfigured() {
-        return !"spj".equals(judgeMode)
+        return "default".equals(judgeMode)
                 || (spjLanguage != null && spjCode != null && !spjCode.isBlank());
     }
 
@@ -127,7 +133,7 @@ public class ProblemDTO {
     private Boolean openCaseResult;
 
     /**
-     * 时间限制（ms）
+     * 时间限制，单位为毫秒
      */
     @NotNull(message = "请设定时间限制")
     @Min(value = 1000, message = "时间限制不能少于1000ms(1秒)")
@@ -135,7 +141,7 @@ public class ProblemDTO {
     private Long timeLimit;
 
     /**
-     * 内存限制（MB）
+     * 内存限制，单位为 MiB
      */
     @NotNull(message = "请设定内存限制")
     @Min(value = 256, message = "内存限制不能少于256MB")

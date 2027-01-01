@@ -81,8 +81,7 @@ public final class ServiceEndpoint {
                 resolveHttpAddress(DEFAULT_RESOLVE_TIMEOUT_NANOS);
             }
         } catch (URISyntaxException | IOException e) {
-            // 不传播配置值及解析器异常正文，避免地址中误填的凭据出现在日志。
-            throw new IllegalArgumentException("服务 HTTP 地址必须为回环地址或显式启用的 RFC1918 私网地址");
+            throw new IllegalArgumentException("服务 HTTP 地址必须为回环地址或显式启用的 RFC1918 私网地址", e);
         }
     }
 
@@ -121,7 +120,7 @@ public final class ServiceEndpoint {
                     null,
                     null);
         } catch (URISyntaxException e) {
-            throw new IOException("服务 HTTP 请求地址无效");
+            throw new IOException("服务 HTTP 请求地址无效", e);
         }
     }
 
@@ -165,15 +164,17 @@ public final class ServiceEndpoint {
         try {
             pending = RESOLVERS.submit(() -> resolver.resolve(host));
         } catch (RejectedExecutionException e) {
-            throw new IOException("服务地址解析并发已达上限");
+            throw new IOException("服务地址解析并发已达上限", e);
         }
         try {
             return pending.get(timeoutNanos, TimeUnit.NANOSECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("服务地址解析已中断");
-        } catch (ExecutionException | TimeoutException e) {
-            throw new IOException("服务地址解析失败或超时");
+            throw new IOException("服务地址解析已中断", e);
+        } catch (ExecutionException e) {
+            throw new IOException("服务地址解析失败", e.getCause());
+        } catch (TimeoutException e) {
+            throw new IOException("服务地址解析超时", e);
         } finally {
             if (!pending.isDone()) {
                 pending.cancel(true);

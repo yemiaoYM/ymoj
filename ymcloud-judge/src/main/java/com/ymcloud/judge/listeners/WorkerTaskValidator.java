@@ -4,18 +4,15 @@ import com.ymcloud.judge.constant.JudgeConstants;
 import com.ymcloud.pojo.bo.judge.JudgeTask;
 import org.springframework.stereotype.Component;
 
-import java.util.Set;
 import java.util.UUID;
 
 /**
  * @Author: Yemiao
  * @CreateTime: 2026-10-12
- * @Description: 校验判题消息的执行身份、期限、资源与数据快照
+ * @Description: 校验判题消息的执行身份、期限、资源、判题方式与数据快照
  */
 @Component
 public class WorkerTaskValidator {
-
-    private static final Set<String> SUPPORTED_LANGUAGES = Set.of("Java", "C", "C++", "Python");
 
     /**
      * 为独立消息入口建立任务校验边界
@@ -27,12 +24,7 @@ public class WorkerTaskValidator {
         validateExecutionLimits(task);
         validateLanguage(task.getLanguage());
         validateData(task);
-        if (task.getSpj() != null) {
-            if (task.getStrategy() != 0) {
-                throw new IllegalArgumentException("自测任务不支持隐藏 SPJ");
-            }
-            task.getSpj().validate();
-        }
+        validateJudgeMode(task);
     }
 
     /**
@@ -43,8 +35,11 @@ public class WorkerTaskValidator {
         if (task == null || task.getExecutionId() == null
                 || !UUID.fromString(task.getExecutionId()).toString().equals(task.getExecutionId())
                 || task.getSubmissionId() == null || task.getSubmissionId() <= 0
-                || task.getStrategy() == null || (task.getStrategy() != 0 && task.getStrategy() != 1)
-                || task.getMode() == null || (task.getMode() != 0 && task.getMode() != 1)) {
+                || task.getStrategy() == null
+                || (task.getStrategy() != JudgeConstants.DEFAULT_JUDGE
+                && task.getStrategy() != JudgeConstants.TEST_JUDGE)
+                || task.getMode() == null
+                || (task.getMode() != JudgeConstants.ACM && task.getMode() != JudgeConstants.OI)) {
             throw new IllegalArgumentException("判题任务身份或协议无效");
         }
     }
@@ -82,7 +77,7 @@ public class WorkerTaskValidator {
      * @param language 待检查语言快照
      */
     private void validateLanguage(String language) {
-        if (language == null || !SUPPORTED_LANGUAGES.contains(language)) {
+        if (language == null || !JudgeConstants.SUPPORTED_LANGUAGES.contains(language)) {
             throw new IllegalArgumentException("判题语言配置无效");
         }
     }
@@ -92,7 +87,7 @@ public class WorkerTaskValidator {
      * @param task 待检查任务
      */
     private void validateData(JudgeTask task) {
-        if (task.getStrategy() == 0) {
+        if (task.getStrategy() == JudgeConstants.DEFAULT_JUDGE) {
             if (task.getProblemId() == null || task.getProblemId() <= 0) {
                 throw new IllegalArgumentException("正式评测缺少有效题目 ID");
             }
@@ -103,5 +98,26 @@ public class WorkerTaskValidator {
                 || task.getExpectedOutput().length() > 1024 * 1024) {
             throw new IllegalArgumentException("自测输入或输出无效或过大");
         }
+    }
+
+    /**
+     * 校验判题方式及对应的校验器或交互器快照约束
+     * @param task 待检查任务
+     */
+    private void validateJudgeMode(JudgeTask task) {
+        String judgeMode = task.getJudgeMode();
+        if (judgeMode == null || !JudgeConstants.SUPPORTED_JUDGE_MODES.contains(judgeMode)) {
+            throw new IllegalArgumentException("判题方式无效");
+        }
+        if (JudgeConstants.JUDGE_MODE_DEFAULT.equals(judgeMode)) {
+            if (task.getSpj() != null) {
+                throw new IllegalArgumentException("普通判题不允许携带 SPJ 或交互程序");
+            }
+            return;
+        }
+        if (task.getStrategy() != JudgeConstants.DEFAULT_JUDGE || task.getSpj() == null) {
+            throw new IllegalArgumentException("特殊判题与交互判题仅支持正式评测且必须携带程序快照");
+        }
+        task.getSpj().validate();
     }
 }

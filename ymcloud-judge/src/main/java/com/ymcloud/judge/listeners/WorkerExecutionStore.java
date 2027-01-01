@@ -118,38 +118,36 @@ public class WorkerExecutionStore {
         if (status == 0) {
             log.debug("Worker 执行租约已被占用 submission={} execution={}",
                     task.getSubmissionId(), task.getExecutionId());
-            return new Claim(null, null, true, digest);
+            return new Claim(null, false, null, true, digest);
         }
         if (status == 2) {
             Object value = redis.opsForHash().get(state, "result");
             if (value == null) {
                 throw new IllegalStateException("已完成执行记录缺少结果");
             }
-            return new Claim(null, readCompleted(value.toString()), false, digest);
+            return new Claim(null, true, readCompleted(value.toString()), false, digest);
         }
         if (status < 11 || status - 10 > Integer.MAX_VALUE) {
             throw new IllegalStateException("Worker 执行租约返回无效状态");
         }
         log.debug("Worker 获取执行租约 submission={} execution={} attempt={}",
                 task.getSubmissionId(), task.getExecutionId(), status - 10);
-        return new Claim(new Lease(task, state, lock, owner, (int) (status - 10)), null, false, digest);
+        return new Claim(new Lease(task, state, lock, owner, (int) (status - 10)), false, null, false, digest);
     }
 
     /**
-     * 解析有界恢复记录，损坏时返回待入口修复的空结果。
+     * 解析有界恢复记录，超限或损坏时返回 null 交由消费边界修复
      * @param json 持久结果 JSON
-     * @return 恢复结果或表示损坏的空结果对象
+     * @return 解析成功的终态结果；超限或格式损坏时返回 null
      */
     private JudgeResult readCompleted(String json) {
         if (json.length() > MAX_COMPLETED_JSON_CHARACTERS) {
-            return new JudgeResult();
+            return null;
         }
         try {
-            JudgeResult recovered = mapper.readValue(json, JudgeResult.class);
-            return recovered == null ? new JudgeResult() : recovered;
+            return mapper.readValue(json, JudgeResult.class);
         } catch (IOException corruptedResult) {
-            // 交给消费边界产生当前任务身份的系统错误，并修复持久记录。
-            return new JudgeResult();
+            return null;
         }
     }
 
@@ -214,10 +212,15 @@ public class WorkerExecutionStore {
         Lease lease;
 
         /**
-         * 可重发的既有终态结果
+         * 该执行是否已记录终态结果
+         */
+        boolean completed;
+
+        /**
+         * 可重发的既有终态结果，记录损坏时为 null
          */
         @ToString.Exclude
-        JudgeResult completed;
+        JudgeResult result;
 
         /**
          * 该任务是否已由其他 Worker 持有

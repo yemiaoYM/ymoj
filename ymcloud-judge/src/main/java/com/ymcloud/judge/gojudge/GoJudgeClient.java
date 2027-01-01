@@ -50,6 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Component
 public class GoJudgeClient implements AutoCloseable {
 
+    private static final List<String> RESOURCE_FIELDS = List.of("time", "runTime", "memory");
     private static final Set<String> RESULT_STATUSES = Set.of("Accepted",
             "Memory Limit Exceeded",
             "Time Limit Exceeded",
@@ -106,7 +107,7 @@ public class GoJudgeClient implements AutoCloseable {
         try {
             body = mapper.writeValueAsBytes(command);
         } catch (IOException | RuntimeException e) {
-            throw new GoJudgeException("go-judge 执行请求编码失败");
+            throw new GoJudgeException("go-judge 执行请求编码失败", e);
         }
         if (body.length > properties.getMaxRequestBytes()) {
             throw new GoJudgeException("go-judge 执行请求超过传输上限");
@@ -142,13 +143,14 @@ public class GoJudgeClient implements AutoCloseable {
             if (!entry.isObject() || !RESULT_STATUSES.contains(entry.path("status").asText())) {
                 throw new GoJudgeException("go-judge 返回未知状态或内部错误");
             }
-            for (String field : List.of("time", "runTime", "memory")) {
+            for (String field : RESOURCE_FIELDS) {
                 JsonNode number = entry.path(field);
                 if (!number.isIntegralNumber() || !number.canConvertToLong() || number.longValue() < 0) {
                     throw new GoJudgeException("go-judge 资源统计字段无效");
                 }
             }
-            if (!entry.path("exitStatus").isIntegralNumber() || !entry.path("exitStatus").canConvertToInt()) {
+            JsonNode exitStatus = entry.path("exitStatus");
+            if (!exitStatus.isIntegralNumber() || !exitStatus.canConvertToInt() || exitStatus.intValue() < 0) {
                 throw new GoJudgeException("go-judge 退出状态字段无效");
             }
             validateFiles(entry.path("files"), false);
@@ -402,7 +404,7 @@ public class GoJudgeClient implements AutoCloseable {
             response = await(http.sendAsync(builder.build(), info -> new LimitedBodySubscriber(
                     properties.getMaxResponseBytes())), deadline);
         } catch (RuntimeException e) {
-            throw new GoJudgeException("go-judge HTTP 请求未能发送");
+            throw new GoJudgeException("go-judge HTTP 请求未能发送", e);
         }
         if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND) {
             throw new GoJudgeFileMissingException();
@@ -433,7 +435,7 @@ public class GoJudgeClient implements AutoCloseable {
             target = endpoint.requestUri(path, Math.min(properties.getConnectTimeout().toNanos(),
                     deadline - System.nanoTime()));
         } catch (IOException e) {
-            throw new GoJudgeException("go-judge 服务地址解析未通过私网限制");
+            throw new GoJudgeException("go-judge 服务地址解析未通过私网限制", e);
         }
         checkActive(deadline);
         HttpRequest.Builder builder = HttpRequest.newBuilder(target)
@@ -450,7 +452,7 @@ public class GoJudgeClient implements AutoCloseable {
     }
 
     /**
-     * 等待异步请求并响应任务中断，退出时取消未完成的请求。
+     * 阻塞等待异步请求并响应任务中断，退出时取消未完成的请求
      * @param <T> 请求完成值的类型
      * @param future 当前 HTTP 请求
      * @param deadline 基于 nanoTime 的截止时间
@@ -460,26 +462,24 @@ public class GoJudgeClient implements AutoCloseable {
     private <T> T await(Future<T> future, long deadline) throws GoJudgeException {
         pending.add(future);
         try {
-            while (true) {
-                checkActive(deadline);
-                try {
-                    return future.get(Math.max(1, Math.min(TimeUnit.MILLISECONDS.toNanos(100),
-                            deadline - System.nanoTime())), TimeUnit.NANOSECONDS);
-                } catch (TimeoutException e) {
-                    // 在完整响应尚未结束时继续检查租约中断和任务截止，而非仅限制响应头。
-                }
+            checkActive(deadline);
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                throw new GoJudgeException("go-judge 请求已超过任务或传输截止时间");
             }
+            return future.get(remaining, TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            throw new GoJudgeException("go-judge 请求已超过任务或传输截止时间", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new GoJudgeException("go-judge 请求已被任务中断");
+            throw new GoJudgeException("go-judge 请求已被任务中断", e);
         } catch (ExecutionException e) {
             if (e.getCause() instanceof GoJudgeCapacityException capacity) {
                 throw capacity;
             }
-            // 不透传底层消息，JSON 解析和远端异常可能包含源码、数据或凭据。
-            throw new GoJudgeException("go-judge 请求传输失败或超过响应上限");
+            throw new GoJudgeException("go-judge 请求传输失败或超过响应上限", e.getCause());
         } catch (CancellationException e) {
-            throw new GoJudgeException("go-judge 请求已被任务中断");
+            throw new GoJudgeException("go-judge 请求已被任务中断", e);
         } finally {
             pending.remove(future);
             if (!future.isDone()) {
@@ -489,7 +489,7 @@ public class GoJudgeClient implements AutoCloseable {
     }
 
     /**
-     * 只接受一份非空 JSON，解析失败不附带私有正文。
+     * 只接受一份非空 JSON，解析失败不附带私有正文
      * @param content 受传输容量限制的响应字节
      * @return 非空 JSON 节点
      * @throws GoJudgeException 空响应、尾随数据或格式非法
@@ -504,7 +504,7 @@ public class GoJudgeClient implements AutoCloseable {
             }
             return result;
         } catch (IOException | RuntimeException e) {
-            throw new GoJudgeException("go-judge 响应 JSON 无效");
+            throw new GoJudgeException("go-judge 响应 JSON 无效", e);
         }
     }
 
@@ -614,7 +614,7 @@ public class GoJudgeClient implements AutoCloseable {
             } catch (RuntimeException e) {
                 downloads.remove(input);
                 closeQuietly(input);
-                throw new GoJudgeException("go-judge 文件客户端已停止");
+                throw new GoJudgeException("go-judge 文件客户端已停止", e);
             }
         }
 
@@ -650,7 +650,7 @@ public class GoJudgeClient implements AutoCloseable {
                 if (e.getCause() instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
                 }
-                throw new GoJudgeException("go-judge 文件读取失败、中断或超时");
+                throw new GoJudgeException("go-judge 文件读取失败、中断或超时", e);
             }
             checkActive(deadline);
             if (read > 0) {
@@ -835,7 +835,7 @@ public class GoJudgeClient implements AutoCloseable {
          */
         @Override
         public void onError(Throwable error) {
-            body.completeExceptionally(new GoJudgeException("go-judge 响应传输失败"));
+            body.completeExceptionally(new GoJudgeException("go-judge 响应传输失败", error));
         }
 
         /**

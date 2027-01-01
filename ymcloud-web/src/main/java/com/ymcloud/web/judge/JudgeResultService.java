@@ -1,5 +1,6 @@
 package com.ymcloud.web.judge;
 
+import com.ymcloud.common.constant.JudgeConstants;
 import com.ymcloud.common.exception.judge.JudgeException;
 import com.ymcloud.core.web.dao.JudgeCaseEntityService;
 import com.ymcloud.core.web.dao.JudgeDispatchEntityService;
@@ -179,7 +180,7 @@ public class JudgeResultService {
      */
     private void apply(JudgeDispatch dispatch, JudgeResult result) {
         Judge judge = null;
-        if (Objects.equals(dispatch.getStrategy(), JudgeDispatchState.FORMAL)) {
+        if (Objects.equals(dispatch.getStrategy(), JudgeConstants.DEFAULT_JUDGE)) {
             judge = judges.lambdaQuery()
                     .eq(Judge::getId, dispatch.getSubmissionId())
                     .last("FOR UPDATE")
@@ -281,16 +282,16 @@ public class JudgeResultService {
         }
         List<JudgeCase> records = new ArrayList<>(results.size());
         for (JudgeCaseResult result : results) {
-            JudgeCase record = new JudgeCase();
-            record.setJudgeId(submissionId);
-            record.setCaseIndex(result.getCaseIndex());
-            record.setStatus(result.getStatus());
-            record.setTime(result.getTime());
-            record.setMemory(result.getMemory());
-            record.setScore(result.getScore());
-            record.setOutput(result.getOutput());
-            record.setErrorMessage(result.getErrorMessage());
-            records.add(record);
+            records.add(JudgeCase.builder()
+                    .judgeId(submissionId)
+                    .caseIndex(result.getCaseIndex())
+                    .status(result.getStatus())
+                    .time(result.getTime())
+                    .memory(result.getMemory())
+                    .score(result.getScore())
+                    .output(result.getOutput())
+                    .errorMessage(result.getErrorMessage())
+                    .build());
         }
         if (!cases.saveBatch(records)) {
             throw new JudgeException("评测测试点结果保存失败");
@@ -346,7 +347,7 @@ public class JudgeResultService {
         Judge remaining = judges.lambdaQuery()
                 .eq(Judge::getUserId, judge.getUserId())
                 .eq(Judge::getProblemId, judge.getProblemId())
-                .eq(Judge::getContestId, 0L)
+                .eq(Judge::getContestId, JudgeConstants.PRACTICE_CONTEST_ID)
                 .eq(Judge::getStatus, JudgeStatus.STATUS_ACCEPTED)
                 .orderByAsc(Judge::getId)
                 .last("LIMIT 1")
@@ -356,12 +357,13 @@ public class JudgeResultService {
                 .eq(UserAcproblem::getProblemId, judge.getProblemId())
                 .remove();
         if (remaining != null) {
-            UserAcproblem record = new UserAcproblem();
-            record.setSubmissionId(remaining.getId());
-            record.setUserId(remaining.getUserId());
-            record.setUsername(remaining.getUsername());
-            record.setProblemId(remaining.getProblemId());
-            record.setDisplayId(remaining.getDisplayId());
+            UserAcproblem record = UserAcproblem.builder()
+                    .submissionId(remaining.getId())
+                    .userId(remaining.getUserId())
+                    .username(remaining.getUsername())
+                    .problemId(remaining.getProblemId())
+                    .displayId(remaining.getDisplayId())
+                    .build();
             if (!accepted.save(record)) {
                 throw new JudgeException("通过记录更新失败");
             }
@@ -397,19 +399,18 @@ public class JudgeResultService {
      * @return 状态与允许展示的自测字段
      */
     private JudgeResultVO toView(JudgeDispatch dispatch, JudgeResult result) {
-        JudgeResultVO view = JudgeResultVO.builder()
-                .status(dispatch.getStatus())
-                .build();
+        JudgeResultVO view = new JudgeResultVO();
+        view.setStatus(dispatch.getStatus());
         if (result != null) {
             view.setTime(result.getTime());
             view.setMemory(result.getMemory());
             view.setErrorMessage(result.getErrorMessage());
-            if (Objects.equals(dispatch.getStrategy(), JudgeDispatchState.SELF_TEST)
+            if (Objects.equals(dispatch.getStrategy(), JudgeConstants.TEST_JUDGE)
                     && result.getTestCaseResults() != null && !result.getTestCaseResults().isEmpty()) {
                 view.setOutput(result.getTestCaseResults().get(0).getOutput());
             }
         }
-        if (Objects.equals(dispatch.getStrategy(), JudgeDispatchState.SELF_TEST)) {
+        if (Objects.equals(dispatch.getStrategy(), JudgeConstants.TEST_JUDGE)) {
             try {
                 JudgeTask task = codec.task(dispatch.getTaskPayload());
                 if (!Objects.equals(task.getSubmissionId(), dispatch.getSubmissionId())
@@ -469,8 +470,8 @@ public class JudgeResultService {
         if (result == null || result.getSubmissionId() == null || result.getSubmissionId() <= 0
                 || result.getExecutionId() == null
                 || !result.getExecutionId().matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
-                || (!Objects.equals(result.getStrategy(), JudgeDispatchState.FORMAL)
-                && !Objects.equals(result.getStrategy(), JudgeDispatchState.SELF_TEST))) {
+                || (!Objects.equals(result.getStrategy(), JudgeConstants.DEFAULT_JUDGE)
+                && !Objects.equals(result.getStrategy(), JudgeConstants.TEST_JUDGE))) {
             throw new IllegalArgumentException("评测结果标识或策略无效");
         }
     }
@@ -532,7 +533,7 @@ public class JudgeResultService {
         if (result.getTestCaseResults() != null) {
             for (JudgeCaseResult testCase : result.getTestCaseResults()) {
                 testCase.setOutput(truncate(testCase.getOutput(),
-                        Objects.equals(result.getStrategy(), JudgeDispatchState.SELF_TEST) ? 65_536 : 4_096));
+                        Objects.equals(result.getStrategy(), JudgeConstants.TEST_JUDGE) ? 65_536 : 4_096));
                 testCase.setErrorMessage(truncate(testCase.getErrorMessage(), 4_096));
             }
         }

@@ -1,8 +1,8 @@
 package com.ymcloud.web.service.oj;
 
 import com.ymcloud.pojo.dto.JudgeDTO;
-import com.ymcloud.pojo.dto.TestJudgeDTO;
 import com.ymcloud.pojo.dto.SubmissionStatusDTO;
+import com.ymcloud.pojo.dto.TestJudgeDTO;
 import com.ymcloud.pojo.vo.oj.JudgeResultVO;
 
 /**
@@ -12,10 +12,25 @@ import com.ymcloud.pojo.vo.oj.JudgeResultVO;
  */
 public interface JudgeService {
 
+    /**
+     * 校验题目或比赛权限并创建正式提交与可靠任务快照
+     * @param judgeDTO 已通过入口校验的提交请求
+     * @return 新分配的正式提交编号
+     */
     Long submitJudge(JudgeDTO judgeDTO);
 
+    /**
+     * 创建与当前用户绑定的在线自测任务
+     * @param testJudgeDTO 已通过入口校验的自测请求
+     * @return 新分配的自测提交编号
+     */
     Long testJudge(TestJudgeDTO testJudgeDTO);
 
+    /**
+     * 校验访问归属后查询提交或自测的当前状态
+     * @param submissionId 正式提交或自测编号
+     * @return 允许展示的状态视图
+     */
     JudgeResultVO getStatus(Long submissionId);
 
     /**

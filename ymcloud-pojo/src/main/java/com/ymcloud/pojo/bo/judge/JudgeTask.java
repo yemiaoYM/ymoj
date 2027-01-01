@@ -49,6 +49,11 @@ public class JudgeTask {
     private Integer mode;
 
     /**
+     * 判题方式：default=普通，spj=特殊，interactive=交互
+     */
+    private String judgeMode;
+
+    /**
      * 用户提交的源码
      */
     @ToString.Exclude
@@ -82,7 +87,7 @@ public class JudgeTask {
     private Long memoryLimit;
 
     /**
-     * 特殊判题源码快照，null 表示普通输出比较
+     * 特殊判题或交互判题程序源码快照，普通判题为 null
      * 自测仅使用普通输出比较
      */
     @ToString.Exclude

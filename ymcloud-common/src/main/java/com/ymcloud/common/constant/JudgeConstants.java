@@ -3,10 +3,12 @@ package com.ymcloud.common.constant;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
+import java.util.Set;
+
 /**
  * @Author: Yemiao
  * @CreateTime: 2025-07-26  01:17
- * @Description: 评测常用变量
+ * @Description: 评测常用常量
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class JudgeConstants {
@@ -30,39 +32,34 @@ public final class JudgeConstants {
      * 普通练习提交不属于任何比赛
      */
     public static final long PRACTICE_CONTEST_ID = 0L;
+
     /**
-     * 评测策略
+     * 正式提交评测策略
      */
     public static final Integer DEFAULT_JUDGE = 0;
-    public static final Integer TEST_JUDGE = 1;
+
     /**
-     * 评测模式
+     * 在线自测评测策略
+     */
+    public static final Integer TEST_JUDGE = 1;
+
+    /**
+     * ACM 计分模式
      */
     public static final Integer ACM = 0;
-    public static final Integer OI = 1;
+
     /**
-     * 本地评测机
+     * OI / IOI 按测试点计分模式
+     */
+    public static final Integer OI = 1;
+
+    /**
+     * 本地评测机标识
      */
     public static final String LOCAL_JUDGE_SERVER = "LocalJudgeServer";
-    /**
-     * 编译脚本
-     */
-    public static final String COMPILE_SH="compile.sh";
-    /**
-     * 默认模式判题脚本
-     */
-    public static final String DEFAULT_RUN_SH="run_multi.sh";
-    /**
-     * 默认模式判题脚本
-     */
-    public static final String TEST_RUN_SH="run_test.sh";
-    /**
-     * 成功
-     */
-    public static final String SUCCESS="SUCCESS";
-    /**
-     * 失败
-     */
-    public static final String FAILURE="FAILURE";
 
+    /**
+     * 判题 Worker 工具链支持的本站语言集合
+     */
+    public static final Set<String> SUPPORTED_LANGUAGES = Set.of("Java", "C", "C++", "Python");
 }

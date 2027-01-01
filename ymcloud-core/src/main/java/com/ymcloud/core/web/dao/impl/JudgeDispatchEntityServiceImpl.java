@@ -13,4 +13,5 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class JudgeDispatchEntityServiceImpl extends ServiceImpl<JudgeDispatchMapper, JudgeDispatch>
-        implements JudgeDispatchEntityService {}
+        implements JudgeDispatchEntityService {
+}

@@ -3,10 +3,12 @@ package com.ymcloud.judge.constant;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
+import java.util.Set;
+
 /**
  * @Author: Yemiao
  * @CreateTime: 2026-11-19
- * @Description: Worker 消息拓扑、数据访问请求头及执行时限
+ * @Description: Worker 消息拓扑、数据访问请求头、判题协议及执行时限
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class JudgeConstants {
@@ -47,7 +49,7 @@ public final class JudgeConstants {
     public static final String JUDGE_DEAD_ROUTING_KEY = "judge.dead";
 
     /**
-     * SPJ 编译预检请求队列
+     * SPJ 与交互程序编译预检请求队列
      */
     public static final String SPJ_COMPILE_QUEUE = "judge.spj.compile.queue";
 
@@ -70,4 +72,50 @@ public final class JudgeConstants {
      * SPJ 编译预检的消息有效期和调用方等待时限，单位为毫秒
      */
     public static final long SPJ_COMPILE_TIMEOUT_MILLIS = 45000;
+
+    /**
+     * 正式提交评测策略
+     */
+    public static final int DEFAULT_JUDGE = 0;
+
+    /**
+     * 在线自测评测策略
+     */
+    public static final int TEST_JUDGE = 1;
+
+    /**
+     * ACM 计分模式
+     */
+    public static final int ACM = 0;
+
+    /**
+     * OI / IOI 按测试点计分模式
+     */
+    public static final int OI = 1;
+
+    /**
+     * 普通判题方式
+     */
+    public static final String JUDGE_MODE_DEFAULT = "default";
+
+    /**
+     * 特殊判题方式
+     */
+    public static final String JUDGE_MODE_SPJ = "spj";
+
+    /**
+     * 交互判题方式
+     */
+    public static final String JUDGE_MODE_INTERACTIVE = "interactive";
+
+    /**
+     * Worker 固定工具链支持的本站语言集合
+     */
+    public static final Set<String> SUPPORTED_LANGUAGES = Set.of("Java", "C", "C++", "Python");
+
+    /**
+     * Worker 支持的判题方式集合
+     */
+    public static final Set<String> SUPPORTED_JUDGE_MODES = Set.of(
+            JUDGE_MODE_DEFAULT, JUDGE_MODE_SPJ, JUDGE_MODE_INTERACTIVE);
 }

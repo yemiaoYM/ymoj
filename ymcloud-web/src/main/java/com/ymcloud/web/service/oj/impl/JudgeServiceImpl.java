@@ -54,7 +54,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -66,8 +65,6 @@ import java.util.UUID;
 public class JudgeServiceImpl implements JudgeService {
 
     private static final int MAX_CODE_LENGTH = 256 * 1024;
-    private static final int MAX_SELF_TEST_LENGTH = 1024 * 1024;
-    private static final Set<String> SUPPORTED_LANGUAGES = Set.of("Java", "C", "C++", "Python");
 
     @Autowired
     private ResourceAccessService resourceAccess;
@@ -233,7 +230,7 @@ public class JudgeServiceImpl implements JudgeService {
     }
 
     /**
-     * 版本读取持有题目行锁，提交记录和固定任务快照在同一事务提交
+     * 校验题目访问权限，提交记录和固定任务快照在同一事务提交
      * @param request 经过结构校验的提交请求
      * @return 本次正式提交 ID
      */
@@ -246,7 +243,6 @@ public class JudgeServiceImpl implements JudgeService {
         User user = SecurityUtils.getUser();
         Problem problem = problems.lambdaQuery()
                 .eq(Problem::getProblemId, request.getProblemId())
-                .last("FOR UPDATE")
                 .one();
         if (problem == null) {
             throw new ProblemNotExistException();
@@ -264,10 +260,7 @@ public class JudgeServiceImpl implements JudgeService {
         if (request.getContestId() == null) {
             throw new ContestNotExistException();
         }
-        Contest contest = contests.lambdaQuery()
-                .eq(Contest::getId, request.getContestId())
-                .last("FOR UPDATE")
-                .one();
+        Contest contest = contests.getById(request.getContestId());
         if (contest == null) {
             throw new ContestNotExistException();
         }
@@ -287,10 +280,7 @@ public class JudgeServiceImpl implements JudgeService {
         if (contestProblem == null) {
             throw new ContestProblemNotExistException();
         }
-        Problem problem = problems.lambdaQuery()
-                .eq(Problem::getId, contestProblem.getProblemId())
-                .last("FOR UPDATE")
-                .one();
+        Problem problem = problems.getById(contestProblem.getProblemId());
         if (problem == null) {
             throw new ProblemNotExistException();
         }
@@ -334,7 +324,7 @@ public class JudgeServiceImpl implements JudgeService {
     }
 
     /**
-     * 新提交和重新评测共用当前题目、语言与测试版本的任务快照
+     * 新提交和重新评测共用当前题目、语言与判题方式的任务快照
      * @param problem 当前题目
      * @param contest 所属比赛，普通提交为 null
      * @param languageName 原提交或新提交选择的语言
@@ -342,19 +332,22 @@ public class JudgeServiceImpl implements JudgeService {
      * @return 具有新执行标识的正式任务，尚未分配提交编号
      */
     private JudgeTask formalTask(Problem problem, Contest contest, String languageName, String code) {
-        if (!ProblemConstants.JUDGE_MODE_DEFAULT.equals(problem.getJudgeMode())
-                && !ProblemConstants.JUDGE_MODE_SPJ.equals(problem.getJudgeMode())) {
+        String judgeMode = problem.getJudgeMode();
+        if (!ProblemConstants.JUDGE_MODE_DEFAULT.equals(judgeMode)
+                && !ProblemConstants.JUDGE_MODE_SPJ.equals(judgeMode)
+                && !ProblemConstants.JUDGE_MODE_INTERACTIVE.equals(judgeMode)) {
             throw new JudgeException("该题目的判题方式尚未支持", HttpStatus.BAD_REQUEST);
         }
         Language language = requireLanguage(languageName);
         validateResources(problem.getTimeLimit(), problem.getMemoryLimit());
         JudgeTask task = newTask(UUID.randomUUID().toString(), language, code);
-        task.setStrategy(JudgeDispatchState.FORMAL);
+        task.setStrategy(JudgeConstants.DEFAULT_JUDGE);
+        task.setJudgeMode(judgeMode);
         task.setProblemId(problem.getId());
         task.setTimeLimit(problem.getTimeLimit());
         task.setMemoryLimit(problem.getMemoryLimit());
         task.setMode(resolveScoringMode(contest));
-        if (ProblemConstants.JUDGE_MODE_SPJ.equals(problem.getJudgeMode())) {
+        if (!ProblemConstants.JUDGE_MODE_DEFAULT.equals(judgeMode)) {
             SpjProgram spj = new SpjProgram();
             spj.setLanguage(problem.getSpjLanguage());
             spj.setCode(problem.getSpjCode());
@@ -394,13 +387,10 @@ public class JudgeServiceImpl implements JudgeService {
         User user = SecurityUtils.getUser();
         Language language = requireLanguage(request.getLanguage());
         JudgeTask task = newTask(UUID.randomUUID().toString(), language, request.getCode());
-        task.setStrategy(JudgeDispatchState.SELF_TEST);
+        task.setStrategy(JudgeConstants.TEST_JUDGE);
+        task.setJudgeMode(ProblemConstants.JUDGE_MODE_DEFAULT);
         task.setInput(request.getInput() == null ? "" : request.getInput());
         task.setExpectedOutput(request.getExpectedOutput() == null ? "" : request.getExpectedOutput());
-        if (task.getInput().length() > MAX_SELF_TEST_LENGTH
-                || task.getExpectedOutput().length() > MAX_SELF_TEST_LENGTH) {
-            throw new JudgeException("自测输入或期望输出超过允许的大小");
-        }
         task.setTimeLimit(1000L);
         task.setMemoryLimit(256 * 1024L);
         task.setMode(JudgeConstants.ACM);
@@ -423,7 +413,7 @@ public class JudgeServiceImpl implements JudgeService {
         if (language == null) {
             throw new JudgeException("该题目不支持此编程语言");
         }
-        if (!SUPPORTED_LANGUAGES.contains(language.getName())) {
+        if (!JudgeConstants.SUPPORTED_LANGUAGES.contains(language.getName())) {
             throw new JudgeException("编程语言不受支持，请联系管理员");
         }
         return language;
@@ -512,7 +502,7 @@ public class JudgeServiceImpl implements JudgeService {
         if (dispatch == null) {
             return submissionStatus(submissionId);
         }
-        if (Objects.equals(dispatch.getStrategy(), JudgeDispatchState.FORMAL)) {
+        if (Objects.equals(dispatch.getStrategy(), JudgeConstants.DEFAULT_JUDGE)) {
             Judge submission = judges.getById(submissionId);
             if (submission == null || !resourceAccess.canReadSubmissionCode(submission)) {
                 throw new JudgeException("无权查看该评测状态", HttpStatus.FORBIDDEN);
@@ -525,7 +515,7 @@ public class JudgeServiceImpl implements JudgeService {
             return cached;
         }
         JudgeResultVO current;
-        if (Objects.equals(dispatch.getStrategy(), JudgeDispatchState.FORMAL)) {
+        if (Objects.equals(dispatch.getStrategy(), JudgeConstants.DEFAULT_JUDGE)) {
             Judge judge = judges.lambdaQuery()
                     .select(Judge::getStatus, Judge::getTime, Judge::getMemory, Judge::getErrorMessage,
                             Judge::getExecutionId)
@@ -551,7 +541,6 @@ public class JudgeServiceImpl implements JudgeService {
             if (durable == null || !Objects.equals(durable.getExecutionId(), dispatch.getExecutionId())) {
                 throw new JudgeException("评测执行信息已更新，请刷新后重试");
             }
-            requireOwner(userId, durable.getUserId());
             current = results.toView(durable);
         }
         cache.putAfterCommit(submissionId, dispatch.getExecutionId(), current);

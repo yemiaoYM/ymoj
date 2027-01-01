@@ -73,36 +73,28 @@ public class GoJudgeTaskSession implements AutoCloseable {
     }
 
     /**
-     * 登记响应中的沙箱文件，保证异常路径仍可回收。
-     * @param response 已验证的命令响应
-     * @throws IOException 文件映射或 ID 非法
+     * 登记响应中的沙箱文件，保证异常路径仍可回收
+     * @param response 已通过客户端协议校验的命令响应
      */
-    public void track(JsonNode response) throws IOException {
-        JsonNode ids = response.get("fileIds");
-        if (ids != null && !ids.isNull()) {
-            if (!ids.isObject()) {
-                throw new IOException("go-judge 返回的文件列表无效");
-            }
-            var values = ids.elements();
-            while (values.hasNext()) {
-                JsonNode value = values.next();
-                if (!value.isTextual()) {
-                    throw new IOException("go-judge 返回的文件 ID 无效");
-                }
-                track(value.textValue());
+    public void track(JsonNode response) {
+        JsonNode ids = response.path("fileIds");
+        if (!ids.isObject()) {
+            return;
+        }
+        var values = ids.elements();
+        while (values.hasNext()) {
+            String value = values.next().textValue();
+            if (value != null && !value.isBlank()) {
+                fileIds.add(value);
             }
         }
     }
 
     /**
-     * 登记单个非空沙箱文件 ID。
+     * 登记单个已验证的沙箱文件 ID
      * @param fileId 本次执行产生的文件 ID
-     * @throws IOException ID 为空
      */
-    private void track(String fileId) throws IOException {
-        if (fileId == null || fileId.isBlank()) {
-            throw new IOException("go-judge 返回空文件 ID");
-        }
+    private void track(String fileId) {
         fileIds.add(fileId);
     }
 

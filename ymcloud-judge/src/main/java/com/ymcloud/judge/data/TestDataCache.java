@@ -200,7 +200,7 @@ public class TestDataCache implements AutoCloseable {
             if (!Arrays.equals(manifest, cached.manifest)) {
                 throw new IOException("本地清单与发布记录不一致");
             }
-            validateFiles(cached);
+            validateMetadata(cached);
         } catch (IOException e) {
             synchronized (state) {
                 release(cached);
@@ -253,21 +253,18 @@ public class TestDataCache implements AutoCloseable {
      */
     private Lease download(Key key, byte[] raw) throws IOException {
         long started = System.nanoTime();
-        log.info("开始下载测试数据 problem={} version={}", key.getProblemId(), key.getVersion());
+        log.debug("开始下载测试数据 problem={} version={}", key.getProblemId(), key.getVersion());
         Path staged = null;
         long reservation = 0;
         boolean published = false;
-        String stage = "manifest";
-        Long fileId = null;
         try {
             checkInterrupted();
             CachedVersion planned = parseVersion(key, raw, directory(key));
             staged = Files.createDirectory(root.resolve(".download-" + UUID.randomUUID()));
             privatePermissions(staged, true);
-            stage = "capacity";
             synchronized (state) {
                 requireOpen();
-                // 先将可复用文件链接到新目录，再允许容量淘汰旧版本。
+                // 先将可复用文件链接到新目录，再允许容量淘汰旧版本
                 for (FileSpec file : planned.files.values()) {
                     for (CachedVersion existing : versions.values()) {
                         if (existing.key.getProblemId().equals(key.getProblemId()) && file.equals(existing.files.get(file.getId()))) {
@@ -285,8 +282,6 @@ public class TestDataCache implements AutoCloseable {
             }
             writeManifest(staged, raw);
             for (FileSpec file : planned.files.values()) {
-                stage = "file";
-                fileId = file.getId();
                 checkInterrupted();
                 Path target = staged.resolve(file.filename());
                 if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
@@ -303,8 +298,6 @@ public class TestDataCache implements AutoCloseable {
                     writeVerified(staged.resolve(file.filename()), input, file);
                 }
             }
-            stage = "publish";
-            fileId = null;
             synchronized (state) {
                 requireOpen();
                 Files.move(staged, planned.directory, StandardCopyOption.ATOMIC_MOVE);
@@ -315,16 +308,13 @@ public class TestDataCache implements AutoCloseable {
                 reservedBytes -= reservation;
                 reservation = 0;
                 published = true;
-                log.info("测试数据下载校验完成 problem={} version={} files={} cases={} bytes={} elapsedMs={}",
+                log.debug("测试数据下载校验完成 problem={} version={} files={} cases={} bytes={} elapsedMs={}",
                         key.getProblemId(), key.getVersion(), planned.files.size(), planned.cases.size(), planned.bytes,
                         TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
                 return new Lease(planned);
             }
         } catch (IOException | RuntimeException e) {
             downloadFailures.incrementAndGet();
-            log.warn("测试数据下载失败 problem={} version={} stage={} file={} elapsedMs={} cause={}",
-                    key.getProblemId(), key.getVersion(), stage, fileId,
-                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started), e.getClass().getSimpleName());
             if (e instanceof IOException ioException) {
                 throw ioException;
             }
@@ -405,7 +395,41 @@ public class TestDataCache implements AutoCloseable {
     }
 
     /**
-     * 核对清单及全部文件完整性，拒绝额外文件。
+     * 缓存命中时仅轻量核对目录、文件存在性及大小，避免持锁全盘重复计算摘要
+     * 实际内容哈希由各测试点打开的 VerifiedTestDataStream 在流式读取时逐字节校验
+     * @param version 待复用的缓存版本
+     * @throws IOException 目录无效、文件缺失、大小不符或包含非预期文件
+     */
+    private void validateMetadata(CachedVersion version) throws IOException {
+        WorkerPaths.rejectSymbolicLinks(version.directory);
+        if (!Files.isDirectory(version.directory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("缓存版本目录不存在或路径无效");
+        }
+        Set<String> expectedNames = new HashSet<>();
+        expectedNames.add(MANIFEST);
+        for (FileSpec file : version.files.values()) {
+            expectedNames.add(file.filename());
+            Path target = version.directory.resolve(file.filename());
+            if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)
+                    || Files.size(target) != file.getSize()) {
+                throw new IOException("缓存文件不存在或大小不一致");
+            }
+        }
+        try (Stream<Path> paths = Files.list(version.directory)) {
+            for (Path path : paths.toList()) {
+                if (!expectedNames.remove(path.getFileName().toString())
+                        || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IOException("缓存版本目录包含非预期文件");
+                }
+            }
+        }
+        if (!expectedNames.isEmpty()) {
+            throw new IOException("缓存版本目录缺少测试数据文件");
+        }
+    }
+
+    /**
+     * 启动恢复时核对清单及全部文件内容完整性，拒绝额外文件
      * @param version 待核验缓存版本
      * @throws IOException 文件缺失、校验失败或中断
      */

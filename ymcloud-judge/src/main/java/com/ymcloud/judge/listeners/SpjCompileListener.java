@@ -56,7 +56,7 @@ public class SpjCompileListener {
             }
             request.getProgram().validate();
         } catch (IOException | IllegalArgumentException e) {
-            throw new AmqpRejectAndDontRequeueException("SPJ 编译请求无效");
+            throw new AmqpRejectAndDontRequeueException("SPJ 或交互程序编译请求无效", e);
         }
         JudgeTask task = new JudgeTask();
         task.setExecutionId(request.getRequestId());
@@ -76,7 +76,7 @@ public class SpjCompileListener {
             properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
             return new Message(mapper.writeValueAsBytes(result), properties);
         } catch (IOException e) {
-            throw new AmqpRejectAndDontRequeueException("SPJ 编译响应序列化失败");
+            throw new AmqpRejectAndDontRequeueException("SPJ 或交互程序编译响应序列化失败", e);
         }
     }
 }

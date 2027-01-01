@@ -15,11 +15,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * @PackageName: com.ymcloud.core.web.mapper
- * @ClassName: JudgeMapper
  * @Author: Yemiao
  * @CreateTime: 2025-07-25  00:33
- * @Description: JudgeMapper
+ * @Description: 判题记录持久层映射
  */
 @Mapper
 public interface JudgeMapper extends BaseMapper<Judge> {

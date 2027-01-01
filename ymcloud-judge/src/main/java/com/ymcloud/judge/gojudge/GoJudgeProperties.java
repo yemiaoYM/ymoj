@@ -65,9 +65,11 @@ public class GoJudgeProperties {
                 || maxProblemMemoryKiB < 1024 || maxProblemMemoryKiB > 64L * 1024 * 1024) {
             throw new IllegalArgumentException("go-judge 沙箱容量配置无效");
         }
-        long largestSandbox = Math.max(compileMemoryBytes, maxProblemMemoryKiB * 1024);
+        long interactivePeak = Math.addExact(Math.multiplyExact(maxProblemMemoryKiB, 1024L),
+                GoJudgeExecutor.CHECKER_MEMORY_LIMIT_BYTES);
+        long largestSandbox = Math.max(compileMemoryBytes, interactivePeak);
         int concurrency = Math.max(1, sandboxConcurrency);
-        long reserved = 256L * 1024 * 1024 + concurrency * 64L * 1024 * 1024;
+        long reserved = 128L * 1024 * 1024 + concurrency * 64L * 1024 * 1024;
         if (serviceMemoryBytes < concurrency * largestSandbox + reserved) {
             throw new IllegalArgumentException("go-judge 总内存、并发及单次执行内存必须配套调整");
         }

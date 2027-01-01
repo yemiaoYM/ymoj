@@ -75,7 +75,7 @@
     <!-- 评测结果 -->
     <div class="editor-judge" v-show="showJudgePanel">
       <el-tabs type="border-card" v-model="activeTabName" style="height: 100%;">
-        <el-tab-pane label="自测输入" name="test" style="height: 100%;">
+        <el-tab-pane v-if="!isInteractive" label="自测输入" name="test" style="height: 100%;">
           <el-scrollbar height="100%">
             <x-flex vertical style="height: 100%;padding: 10px;">
               <!-- 载入用例 -->
@@ -194,7 +194,7 @@
             <el-empty v-else class="judge-empty" description="暂无运行结果" :image-size="64" />
           </el-scrollbar>
         </el-tab-pane>
-        <el-tab-pane name="test-play" disabled>
+        <el-tab-pane v-if="!isInteractive" name="test-play" disabled>
           <template #label>
             <el-button
               type="success"
@@ -250,6 +250,7 @@
       </x-flex>
       <x-flex>
         <el-button
+          v-if="!isInteractive"
           type="success"
           effect="dark"
           @click="toggleJudgePanel"
@@ -279,6 +280,7 @@ import { computed, onUnmounted, nextTick, ref, watch, type PropType } from 'vue'
 import { ElMessage,ElMessageBox } from 'element-plus';
 import { TimeOutline,HardwareChipSharp,Bug } from '@vicons/ionicons5';
 import type { ProblemCaseVO, LanguageVO, EditorCache } from '@/types/problem';
+import type { ProblemJudgeMode } from '@/constants/problem';
 import type { JudgeResult } from '@/types/submission';
 import { submitJudge, testJudge, getJudgeStatus } from '@/api/submission';
 import { formatBinaryBytes, getStatusType, formatSubmissionTime } from '@/utils/utils';
@@ -342,6 +344,10 @@ export default {
         //problemId是题目的唯一标识，是展示displayId
         type: String,
         default: ""
+      },
+      judgeMode: {
+        type: String as PropType<ProblemJudgeMode>,
+        default: 'default'
       },
       isContest: {
         type: Boolean,
@@ -416,6 +422,8 @@ export default {
       watch(settings, value => {
           Storage.set('ymoj-editor-settings', value);
       }, { deep: true });
+      //交互题不提供静态自测输入面板
+      const isInteractive = computed(() => props.judgeMode === 'interactive');
       //自测输入
       const userInput=ref('');
       //预期输出
@@ -423,7 +431,12 @@ export default {
       //是否展示评测面板
       const showJudgePanel=ref<boolean>(false);
       //当前tab
-      const activeTabName=ref("test");
+      const activeTabName=ref(props.judgeMode === 'interactive' ? 'result' : 'test');
+      watch(isInteractive, interactive => {
+          if (interactive) {
+              activeTabName.value = 'result';
+          }
+      });
       //区分自测与正式评测的结果展示
       const isSelfTestResult = ref(false);
       //运行结果
@@ -532,6 +545,9 @@ export default {
 
       //自测与正式提交共用入口校验和状态更新
       const submitCode = async (isTest: boolean) => {
+          if (isTest && isInteractive.value) {
+              return;
+          }
           if (!isTest && !props.submissionAllowed) {
               ElMessage.warning("比赛当前不可提交，请在比赛时段内提交");
               return;
@@ -642,6 +658,7 @@ export default {
           userInput,
           expectedOutput,
           showJudgePanel,
+          isInteractive,
           toggleJudgePanel,
           judgeResult,
           isSelfTestResult,

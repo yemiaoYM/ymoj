@@ -10,4 +10,5 @@ import org.apache.ibatis.annotations.Mapper;
  * @Description: 判题投递任务持久映射
  */
 @Mapper
-public interface JudgeDispatchMapper extends BaseMapper<JudgeDispatch> {}
+public interface JudgeDispatchMapper extends BaseMapper<JudgeDispatch> {
+}

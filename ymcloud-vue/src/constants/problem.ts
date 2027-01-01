@@ -7,8 +7,19 @@ export const PROBLEM_DIFFICULTIES = [
   { value: 5, label: '大师', english: 'Master', type: 'danger' },
 ] as const;
 
-/** 判题方式与比赛计分模式分开；当前仅实现 default。 */
+/**
+ * 判题方式，与比赛计分模式独立维护
+ */
 export type ProblemJudgeMode = 'default' | 'spj' | 'interactive';
+
+/**
+ * 题目判题方式选项
+ */
+export const PROBLEM_JUDGE_MODES = [
+  { value: 'default', label: '普通判题' },
+  { value: 'spj', label: '特殊判题' },
+  { value: 'interactive', label: '交互判题' },
+] as const;
 
 /**
  * 原题公开范围，与比赛访问类型分别维护

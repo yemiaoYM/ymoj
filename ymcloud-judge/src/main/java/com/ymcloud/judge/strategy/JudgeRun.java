@@ -1,6 +1,7 @@
 package com.ymcloud.judge.strategy;
 
 import com.ymcloud.judge.config.WorkerProperties;
+import com.ymcloud.judge.constant.JudgeConstants;
 import com.ymcloud.judge.data.TestDataCache;
 import com.ymcloud.judge.exception.CompileException;
 import com.ymcloud.judge.gojudge.GoJudgeCapacityException;
@@ -21,13 +22,14 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
  * @Author: Yemiao
  * @CreateTime: 2025-08-06
- * @Description: Worker 执行边界：使用固定数据快照并产生结果，不访问业务数据库。
+ * @Description: Worker 执行边界：使用固定数据快照完成普通、SPJ 与交互判题，不访问业务数据库
  */
 @Slf4j
 @Component
@@ -43,7 +45,7 @@ public class JudgeRun {
     private WorkerProperties properties;
 
     /**
-     * 使用本次开跑时的清单完成判题，发布进度、保存终态并释放资源。
+     * 使用本次开跑时的清单完成判题，发布进度、保存终态并释放资源
      * @param task 已通过入口校验的任务
      * @param progress 进度发布回调，失败应向上传播
      * @return 本次执行的终态结果
@@ -51,16 +53,16 @@ public class JudgeRun {
      */
     public JudgeResult execute(JudgeTask task, Consumer<JudgeResult> progress) throws IOException {
         long started = System.nanoTime();
-        log.info("开始执行判题 execution={} submission={} problem={} strategy={} language={}",
+        log.debug("开始执行判题 execution={} submission={} problem={} strategy={} judgeMode={} language={}",
                 task.getExecutionId(),
                 task.getSubmissionId(),
                 task.getProblemId(),
                 task.getStrategy(),
+                task.getJudgeMode(),
                 task.getLanguage());
+        boolean interactive = JudgeConstants.JUDGE_MODE_INTERACTIVE.equals(task.getJudgeMode());
         TestDataCache.Lease lease = null;
         GoJudgeTaskSession session = null;
-        String stage = "prepare";
-        Integer caseIndex = null;
         JudgeResult result = result(task, JudgeStatus.STATUS_PENDING, false);
         try {
             checkDeadline(task);
@@ -70,7 +72,7 @@ public class JudgeRun {
             }
             session = executor.openTask(task);
             List<CaseSource> cases = new ArrayList<>();
-            if (task.getStrategy() == 1) {
+            if (Objects.equals(task.getStrategy(), JudgeConstants.TEST_JUDGE)) {
                 cases.add(new CaseSource(
                         1,
                         () -> inline(task.getInput()),
@@ -84,47 +86,39 @@ public class JudgeRun {
             if (cases.isEmpty()) {
                 throw new IOException("当前题目没有可执行的测试点");
             }
-            log.info("判题数据准备完成 execution={} cases={} elapsedMs={}",
+            log.debug("判题数据准备完成 execution={} cases={} elapsedMs={}",
                     task.getExecutionId(),
                     cases.size(),
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
             checkDeadline(task);
             progress.accept(result(task, JudgeStatus.STATUS_COMPILING, false));
-            stage = "compile";
             long compileStarted = System.nanoTime();
-            log.debug("开始编译代码 execution={}", task.getExecutionId());
             GoJudgeExecutor.PreparedProgram program = executor.compile(session);
             GoJudgeExecutor.PreparedProgram checker = null;
             if (task.getSpj() != null) {
-                stage = "spj-compile";
                 try {
                     checker = executor.compileSpj(session, task.getSpj());
                 } catch (CompileException e) {
-                    return systemFailure(task, "SPJ 编译失败，请联系题目管理员");
+                    log.warn("校验或交互程序编译失败 execution={} judgeMode={} cause={}",
+                            task.getExecutionId(), task.getJudgeMode(), e.getClass().getSimpleName());
+                    return systemFailure(task, interactive
+                            ? "交互程序编译失败，请联系题目管理员"
+                            : "SPJ 编译失败，请联系题目管理员");
                 }
             }
-            log.info("代码编译完成 execution={} elapsedMs={}", task.getExecutionId(),
+            log.debug("代码编译完成 execution={} elapsedMs={}", task.getExecutionId(),
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - compileStarted));
             progress.accept(result(task, JudgeStatus.STATUS_JUDGING, false));
-            List<JudgeCaseResult> results = new ArrayList<>();
+            List<JudgeCaseResult> results = new ArrayList<>(cases.size());
             long maxTime = 0;
             long maxMemory = 0;
-            int outputBudget = 512 * 1024;
             for (CaseSource source : cases) {
-                stage = "case";
-                caseIndex = source.getId();
                 checkDeadline(task);
-                JudgeCaseResult current = executeCase(task, source, session, program, checker);
+                JudgeCaseResult current = executeCase(task, source, session, program, checker, interactive);
                 if (current.getStatus() == JudgeStatus.STATUS_SYSTEM_ERROR) {
-                    return systemFailure(task, "SPJ 校验程序运行失败，请联系题目管理员");
-                }
-                String output = current.getOutput();
-                if (output != null) {
-                    if (output.length() <= outputBudget) {
-                        outputBudget -= output.length();
-                    } else {
-                        current.setOutput(null);
-                    }
+                    return systemFailure(task, interactive
+                            ? "交互程序运行失败，请联系题目管理员"
+                            : "SPJ 校验程序运行失败，请联系题目管理员");
                 }
                 results.add(current);
                 maxTime = Math.max(maxTime, current.getTime());
@@ -133,22 +127,15 @@ public class JudgeRun {
             result.setTestCaseResults(results);
             result.setTime(maxTime);
             result.setMemory(maxMemory);
-            stage = "score";
-            caseIndex = null;
             score(result, task.getMode());
         } catch (GoJudgeCapacityException e) {
             result.setStatus(JudgeStatus.STATUS_SYSTEM_ERROR);
             result.setErrorMessage(e.getMessage());
-            result.setScore(0);
+            result.setScore(Objects.equals(task.getMode(), JudgeConstants.OI) ? 0 : null);
         } catch (CompileException e) {
             result.setStatus(JudgeStatus.STATUS_COMPILE_ERROR);
             result.setErrorMessage(e.getMessage());
-            result.setScore(0);
-        } catch (IOException | RuntimeException e) {
-            log.warn("判题执行异常 execution={} stage={} case={} elapsedMs={} cause={}", task.getExecutionId(),
-                    stage, caseIndex, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started),
-                    e.getClass().getSimpleName());
-            throw e;
+            result.setScore(Objects.equals(task.getMode(), JudgeConstants.OI) ? 0 : null);
         } finally {
             boolean interrupted = Thread.interrupted();
             try {
@@ -175,27 +162,27 @@ public class JudgeRun {
         result.setTerminal(true);
         result.setSequence(3);
         result.setEmittedAtEpochMs(System.currentTimeMillis());
-        log.info("判题执行完成 execution={} status={} score={} timeMs={} memoryKiB={} elapsedMs={}",
+        log.debug("判题执行完成 execution={} status={} score={} timeMs={} memoryKiB={} elapsedMs={}",
                 task.getExecutionId(), result.getStatus(), result.getScore(), result.getTime(), result.getMemory(),
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
         return result;
     }
 
     /**
-     * 按当前任务身份生成安全系统错误终态，不复用其他执行的结果。
+     * 按当前任务身份生成安全系统错误终态，不复用其他执行的结果
      * @param task 当前任务快照
      * @param message 可向用户展示的安全提示
-     * @return 得分为零的系统错误终态
+     * @return 系统错误终态，ACM 模式得分为 null，OI 模式为 0
      */
     public JudgeResult systemFailure(JudgeTask task, String message) {
         JudgeResult result = result(task, JudgeStatus.STATUS_SYSTEM_ERROR, true);
-        result.setScore(0);
+        result.setScore(Objects.equals(task.getMode(), JudgeConstants.OI) ? 0 : null);
         result.setErrorMessage(message);
         return result;
     }
 
     /**
-     * 生成带固定身份的结果骨架，进度与终态使用约定序号。
+     * 生成带固定身份的结果骨架，进度与终态使用约定序号
      * @param task 当前任务快照
      * @param status 业务判题状态
      * @param terminal 是否为终态
@@ -222,81 +209,125 @@ public class JudgeRun {
     }
 
     /**
-     * 按既有 ACM 或测试点计分规则汇总结果，不改变 OI/IOI 暂共用语义。
+     * 按 ACM 或 OI/IOI 测试点计分规则汇总结果
+     * ACM 模式得分统一为 null，OI/IOI 模式根据各测试点得分四舍五入汇总为 0～100
      * @param result 包含非空测试点列表的结果，原地更新状态和分数
      * @param mode 评分协议，0=ACM，1=测试点计分
      */
     static void score(JudgeResult result, int mode) {
         List<JudgeCaseResult> cases = result.getTestCaseResults();
-        long accepted = cases.stream().filter(testCase -> testCase.getStatus() == JudgeStatus.STATUS_ACCEPTED).count();
-        if (mode == 1) {
-            result.setScore((int) Math.ceil((double) accepted / cases.size() * 100));
+        if (mode == JudgeConstants.OI) {
+            long totalCaseScore = 0;
+            int accepted = 0;
+            for (JudgeCaseResult testCase : cases) {
+                if (testCase.getStatus() == JudgeStatus.STATUS_ACCEPTED) {
+                    accepted++;
+                }
+                int caseScore = testCase.getScore() != null
+                        ? testCase.getScore()
+                        : (testCase.getStatus() == JudgeStatus.STATUS_ACCEPTED ? 100 : 0);
+                totalCaseScore += caseScore;
+            }
+            int overallScore = (int) Math.min(100L, Math.max(0L, Math.round(totalCaseScore / (double) cases.size())));
+            result.setScore(overallScore);
             if (accepted == cases.size()) {
                 result.setStatus(JudgeStatus.STATUS_ACCEPTED);
-            } else if (accepted == 0) {
-                result.setStatus(JudgeStatus.STATUS_WRONG_ANSWER);
-            } else {
+            } else if (overallScore > 0) {
                 result.setStatus(JudgeStatus.STATUS_PARTIAL_ACCEPTED);
-            }
-        } else {
-            result.setStatus(JudgeStatus.STATUS_ACCEPTED);
-            result.setScore(100);
-            for (JudgeCaseResult testCase : cases) {
-                if (testCase.getStatus() != JudgeStatus.STATUS_ACCEPTED) {
-                    result.setStatus(testCase.getStatus());
-                    result.setScore(0);
-                    break;
+            } else {
+                JudgeStatus failure = JudgeStatus.STATUS_WRONG_ANSWER;
+                for (JudgeCaseResult testCase : cases) {
+                    if (testCase.getStatus() != JudgeStatus.STATUS_ACCEPTED
+                            && testCase.getStatus() != JudgeStatus.STATUS_PARTIAL_ACCEPTED) {
+                        failure = testCase.getStatus();
+                        break;
+                    }
                 }
+                result.setStatus(failure);
+            }
+            return;
+        }
+        result.setStatus(JudgeStatus.STATUS_ACCEPTED);
+        result.setScore(null);
+        for (JudgeCaseResult testCase : cases) {
+            if (testCase.getStatus() != JudgeStatus.STATUS_ACCEPTED) {
+                result.setStatus(testCase.getStatus());
+                break;
             }
         }
     }
 
     /**
-     * 执行单个测试点并流式比对答案，结果仅保留受限输出预览。
+     * 按判题方式执行单个测试点，SPJ 复用已上传输入文件，交互模式并发拉起双方管道
      * @param task 当前任务快照
      * @param source 当前测试点输入和答案来源
      * @param session 当前沙箱会话
-     * @param program 已编译程序
-     * @param checker 校验器产物，普通判题为 null
+     * @param program 已编译选手程序
+     * @param checker 校验器或交互器产物，普通判题为 null
+     * @param interactive 是否为交互判题
      * @return 测试点判定、分数及资源统计
      * @throws IOException 输入、执行或答案完整性校验失败
      */
     private JudgeCaseResult executeCase(JudgeTask task, CaseSource source, GoJudgeTaskSession session,
-                                       GoJudgeExecutor.PreparedProgram program,
-                                       GoJudgeExecutor.PreparedProgram checker) throws IOException {
+                                        GoJudgeExecutor.PreparedProgram program,
+                                        GoJudgeExecutor.PreparedProgram checker,
+                                        boolean interactive) throws IOException {
         long started = System.nanoTime();
         JudgeCaseResult result = new JudgeCaseResult();
         result.setJudgeId(task.getSubmissionId());
         result.setCaseIndex(source.getId());
-        try (InputStream input = source.getInput().open()) {
-            GoJudgeExecutor.ExecutionResult run = executor.run(session, program, input);
-            result.setTime(run.getTimeMillis());
-            result.setMemory(run.getMemoryKiB());
-            result.setStatus(run.getStatus());
-            result.setErrorMessage(run.getErrorMessage());
+        int caseScore = 0;
+        if (interactive) {
+            try (InputStream input = source.getInput().open();
+                 InputStream expected = source.getOutput().open()) {
+                GoJudgeExecutor.InteractiveResult run = executor.runInteractive(session, program, checker, input, expected);
+                result.setTime(run.getTimeMillis());
+                result.setMemory(run.getMemoryKiB());
+                result.setStatus(run.getStatus());
+                result.setErrorMessage(run.getErrorMessage());
+                caseScore = run.getScore();
+            }
+        } else {
+            String inputId;
+            try (InputStream input = source.getInput().open()) {
+                inputId = session.upload(input, "stdin");
+            }
             try {
-                if (run.getStatus() == JudgeStatus.STATUS_ACCEPTED) {
-                    try (InputStream expected = source.getOutput().open()) {
-                        if (checker == null) {
-                            try (InputStream actual = session.openFile(run.getStdoutFileId())) {
-                                result.setStatus(OutputComparator.matches(expected, actual)
-                                        ? JudgeStatus.STATUS_ACCEPTED : JudgeStatus.STATUS_WRONG_ANSWER);
-                            }
-                        } else {
-                            try (InputStream testInput = source.getInput().open()) {
-                                result.setStatus(executor.check(session, checker, testInput, expected, run.getStdoutFileId()));
+                GoJudgeExecutor.ExecutionResult run = executor.run(session, program, inputId);
+                result.setTime(run.getTimeMillis());
+                result.setMemory(run.getMemoryKiB());
+                result.setStatus(run.getStatus());
+                result.setErrorMessage(run.getErrorMessage());
+                if (Objects.equals(task.getStrategy(), JudgeConstants.TEST_JUDGE)) {
+                    result.setOutput(run.getStdout());
+                }
+                try {
+                    if (run.getStatus() == JudgeStatus.STATUS_ACCEPTED) {
+                        try (InputStream expected = source.getOutput().open()) {
+                            if (checker == null) {
+                                try (InputStream actual = session.openFile(run.getStdoutFileId())) {
+                                    boolean matched = OutputComparator.matches(expected, actual);
+                                    result.setStatus(matched ? JudgeStatus.STATUS_ACCEPTED : JudgeStatus.STATUS_WRONG_ANSWER);
+                                    caseScore = matched ? 100 : 0;
+                                }
+                            } else {
+                                GoJudgeExecutor.CheckerResult verdict = executor.check(
+                                        session, checker, inputId, expected, run.getStdoutFileId(), task.getMode());
+                                result.setStatus(verdict.getStatus());
+                                caseScore = verdict.getScore();
                             }
                         }
                     }
+                } finally {
+                    if (run.getStdoutFileId() != null) {
+                        session.release(run.getStdoutFileId());
+                    }
                 }
             } finally {
-                if (run.getStdoutFileId() != null) {
-                    session.release(run.getStdoutFileId());
-                }
+                session.release(inputId);
             }
-            result.setOutput(preview(run.getStdout()));
         }
-        result.setScore(result.getStatus() == JudgeStatus.STATUS_ACCEPTED ? 100 : 0);
+        result.setScore(Objects.equals(task.getMode(), JudgeConstants.OI) ? caseScore : null);
         log.debug("测试点执行完成 execution={} case={} status={} timeMs={} memoryKiB={} elapsedMs={}",
                 task.getExecutionId(),
                 source.getId(),
@@ -308,7 +339,7 @@ public class JudgeRun {
     }
 
     /**
-     * 将有界自测文本转换为 UTF-8 流。
+     * 将有界自测文本转换为 UTF-8 流
      * @param value 自测文本，null 按空串处理
      * @return 由调用方关闭的内存流
      */
@@ -317,16 +348,7 @@ public class JudgeRun {
     }
 
     /**
-     * 限制测试点输出预览长度，完整输出不进入结果消息。
-     * @param value 受沙箱输出限额约束的非 null 文本
-     * @return 最多 300 个原文字符及截断标记
-     */
-    private static String preview(String value) {
-        return value.length() <= 300 ? value : value.substring(0, 300) + "\n... (output truncated)";
-    }
-
-    /**
-     * 在阶段边界检查任务截止和租约中断。
+     * 在阶段边界检查任务截止和租约中断
      * @param task 当前任务快照
      * @throws IOException 任务到期或线程被中断
      */
@@ -360,8 +382,9 @@ public class JudgeRun {
 
     @FunctionalInterface
     private interface StreamSource {
+
         /**
-         * 按需打开当前测试点数据，调用方负责关闭。
+         * 按需打开当前测试点数据，调用方负责关闭
          * @return 输入或答案流
          * @throws IOException 数据无法打开或验证失败
          */

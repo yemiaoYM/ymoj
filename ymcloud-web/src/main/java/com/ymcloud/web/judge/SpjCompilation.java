@@ -56,20 +56,20 @@ public class SpjCompilation {
             response = rabbitTemplate.sendAndReceive("", RabbitMQConstants.SPJ_COMPILE_QUEUE,
                     new Message(codec.write(request).getBytes(StandardCharsets.UTF_8), properties));
         } catch (AmqpException e) {
-            throw new ProblemException("SPJ 编译服务暂不可用，请稍后重试", HttpStatus.SERVICE_UNAVAILABLE);
+            throw new ProblemException("编译服务暂不可用，请稍后重试", HttpStatus.SERVICE_UNAVAILABLE, e);
         }
         if (response == null) {
-            throw new ProblemException("SPJ 编译等待超时，请稍后重试", HttpStatus.SERVICE_UNAVAILABLE);
+            throw new ProblemException("编译等待超时，请稍后重试", HttpStatus.SERVICE_UNAVAILABLE);
         }
         SpjCompileResult result;
         try {
-            result = codec.spjResult(new String(response.getBody(), StandardCharsets.UTF_8));
+            result = codec.spjResult(response.getBody());
         } catch (IllegalArgumentException e) {
-            throw new ProblemException("SPJ 编译响应无效", HttpStatus.SERVICE_UNAVAILABLE);
+            throw new ProblemException("编译响应无效", HttpStatus.SERVICE_UNAVAILABLE, e);
         }
         if (!requestId.equals(result.getRequestId()) || !program.getDigest().equals(result.getDigest())
                 || result.getMessage() == null || result.getMessage().length() > 5000) {
-            throw new ProblemException("SPJ 编译响应无效", HttpStatus.SERVICE_UNAVAILABLE);
+            throw new ProblemException("编译响应无效", HttpStatus.SERVICE_UNAVAILABLE);
         }
         if (result.isSuccess()) {
             redis.setCacheObject(receiptKey(program.getDigest()), true, 30, TimeUnit.MINUTES);
@@ -83,7 +83,7 @@ public class SpjCompilation {
      */
     public void requireCompiled(String digest) {
         if (!Boolean.TRUE.equals(redis.getCacheObject(receiptKey(digest)))) {
-            throw new ProblemException("请先编译当前 SPJ 源码，通过后在30分钟内保存", HttpStatus.BAD_REQUEST);
+            throw new ProblemException("请先编译当前程序源码，通过后在30分钟内保存", HttpStatus.BAD_REQUEST);
         }
     }
 

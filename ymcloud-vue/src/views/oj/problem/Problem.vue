@@ -8,7 +8,11 @@
                         <el-scrollbar always style="height: 100%;">
                             <article class="problem-statement">
                                 <header class="problem-heading">
-                                    <h1>{{ problem.title }}</h1>
+                                    <x-flex align="center" :size="10" class="problem-title-row">
+                                        <h1>{{ problem.title }}</h1>
+                                        <el-tag v-if="problem.judgeMode === 'spj'" type="warning" effect="plain">SPJ</el-tag>
+                                        <el-tag v-else-if="problem.judgeMode === 'interactive'" type="primary" effect="plain">交互题</el-tag>
+                                    </x-flex>
                                     <x-flex vertical :size="12" class="problem-meta">
                                         <p>题目 ID：{{ problem.problemId }}</p>
                                         <p>
@@ -140,6 +144,7 @@
                     :submission-allowed="submissionAllowed"
                     :contest-id="contestId"
                     :problem-id="problem.problemId"
+                    :judge-mode="problem.judgeMode"
                     :problem-case-list="problem.problemCaseList ?? []"
                     :languages="problem.languageList"
                     :accepted="problem.accepted"
@@ -381,8 +386,11 @@ const copyText = async (text: string) => {
 .submission-table {
     font-family: Consolas, "PingFang SC", "Microsoft YaHei", monospace;
 }
-.problem-heading h1 {
+.problem-title-row {
     margin-bottom: 20px;
+}
+.problem-heading h1 {
+    margin: 0;
     color: var(--ym-problem-link-hover);
     font-size: 24px;
     font-weight: 600;

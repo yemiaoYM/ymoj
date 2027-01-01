@@ -5,48 +5,59 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.io.Serializable;
 
 /**
- * @PackageName: com.ymcloud.pojo.vo
- * @ClassName: JudgeResultVO
  * @Author: Yemiao
  * @CreateTime: 2025-08-12  18:56
- * @Description: 评测结果
+ * @Description: 评测状态轮询响应视图
  */
 @Data
-@AllArgsConstructor
-@NoArgsConstructor
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class JudgeResultVO implements Serializable {
+
     private static final long serialVersionUID = 1L;
+
     /**
      * 评测状态
      */
     private JudgeStatus status;
+
     /**
-     * 运行时间
+     * 墙钟运行时间，单位为毫秒
      */
     private Long time;
+
     /**
-     * 运行内存
+     * 峰值运行内存，单位为 KiB
      */
     private Long memory;
+
     /**
-     * 用户输入（只在自测模式下生效）
+     * 用户输入，仅在自测模式下返回
      */
+    @ToString.Exclude
     private String input;
+
     /**
-     * 程序输出（只在自测模式下生效）
+     * 程序输出预览，仅在自测模式下返回
      */
+    @ToString.Exclude
     private String output;
+
     /**
-     * 期望输出（只在自测模式下生效）
+     * 期望输出，仅在自测模式下返回
      */
+    @ToString.Exclude
     private String expectedOutput;
+
     /**
-     * 错误内容
+     * 编译诊断或安全错误提示
      */
+    @ToString.Exclude
     private String errorMessage;
 }

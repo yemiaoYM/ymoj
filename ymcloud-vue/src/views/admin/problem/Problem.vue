@@ -334,17 +334,18 @@
             <el-radio-group v-model="problem.judgeMode">
               <el-radio-button value="default">普通判题</el-radio-button>
               <el-radio-button value="spj">特殊判题</el-radio-button>
-              <el-radio-button value="interactive" disabled>交互判题</el-radio-button>
+              <el-radio-button value="interactive">交互判题</el-radio-button>
             </el-radio-group>
           </el-form-item>
         </x-flex>
 
-        <el-form-item v-if="problem.judgeMode === 'spj'" prop="spjCode">
+        <el-form-item v-if="problem.judgeMode !== 'default'" prop="spjCode">
           <div class="full-width">
             <SpjEditor
               :key="`${mode}-${problemId}`"
               v-model:code="problem.spjCode"
               v-model:language="problem.spjLanguage"
+              :judge-mode="problem.judgeMode === 'interactive' ? 'interactive' : 'spj'"
               :disabled="saving"
               @busy="spjCompiling = $event"
             />
@@ -439,7 +440,7 @@ const localDraft = useLocalDraft<ProblemDraft>(
         .every(key => typeof value[key] === 'string')
       && ['difficulty', 'visibility'].every(key => typeof value[key] === 'number')
       && ['timeLimit', 'memoryLimit'].every(key => value[key] == null || typeof value[key] === 'number')
-      && (value.judgeMode === 'default' || value.judgeMode === 'spj')
+      && (value.judgeMode === 'default' || value.judgeMode === 'spj' || value.judgeMode === 'interactive')
       && typeof value.spjCode === 'string' && value.spjLanguage === 'C++'
       && typeof value.openCaseResult === 'boolean'
       && Array.isArray(value.tagList) && value.tagList.every(tag => typeof tag === 'number')
@@ -510,11 +511,16 @@ const rules = computed<FormRules<ProblemForm>>(() => ({
   ],
   judgeMode: [
     { required: true, message: '请选择题目判题方式', trigger: 'change' },
-    { type: 'enum', enum: ['default', 'spj'], message: '目前仅支持普通判题和特殊判题', trigger: 'change' },
+    { type: 'enum', enum: ['default', 'spj', 'interactive'], message: '判题方式参数非法', trigger: 'change' },
   ],
-  spjCode: problem.value.judgeMode === 'spj' ? [
-    { required: true, whitespace: true, message: '请输入 SPJ 源码', trigger: 'blur' },
-    { max: 65535, message: 'SPJ 源码不能超过65535个字符', trigger: 'blur' },
+  spjCode: problem.value.judgeMode !== 'default' ? [
+    {
+      required: true,
+      whitespace: true,
+      message: problem.value.judgeMode === 'interactive' ? '请输入交互程序源码' : '请输入 SPJ 源码',
+      trigger: 'blur',
+    },
+    { max: 65535, message: '程序源码不能超过65535个字符', trigger: 'blur' },
   ] : [],
   visibility: [
     { required: true, message: '请选择题目可见性', trigger: 'change' },

@@ -26,24 +26,29 @@ public class JudgeStatusCache {
     private RedisCache redisCache;
 
     /**
-     * 资源删除成功后清理被删除提交的执行缓存
+     * 资源删除成功后清理被删除提交的执行缓存，无活动事务时立即清理
      * @param submissions 被物理删除的提交及执行标识
      */
     public void evictAfterCommit(List<Judge> submissions) {
         List<String> keys = submissions.stream()
                 .map(judge -> key(judge.getId(), judge.getExecutionId()))
                 .toList();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            /**
-             * 数据库删除提交后清理缓存，回滚时不触碰旧缓存
-             */
-            @Override
-            public void afterCommit() {
-                if (!keys.isEmpty()) {
+        if (keys.isEmpty()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                /**
+                 * 数据库删除提交后清理缓存，回滚时不触碰旧缓存
+                 */
+                @Override
+                public void afterCommit() {
                     redisCache.deleteObject(keys);
                 }
-            }
-        });
+            });
+        } else {
+            redisCache.deleteObject(keys);
+        }
     }
 
     /**
